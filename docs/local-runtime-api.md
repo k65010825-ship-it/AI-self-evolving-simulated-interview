@@ -54,7 +54,7 @@ UTF-8 JSONL，protocolVersion=1；stdout 仅协议，原始 stderr 不直接显�
 
 初始化能力除 `session-presentation-v1` 外，已提供 `local-progress-views-v1`；默认随包运行时现已接入 `@interview/local-db` 的 `profile v4` 迁移与正式 SQLite repository，`runtime.initialize` 默认启用 `limited-hints-v1`、`local-learning-v1` 与 `local-experiments-v1`（当显式禁用对应存储依赖时仍诚实返回 `*_STORAGE_UNAVAILABLE`）。会话视图已提供clarification（中性prompt与原回答previousText）、lastAnswer、submittedCount/scoredCount/unscoredCount及needsClarification；同题多次澄清只算一题，answeredCount仍沿用已评分题数。三种答案状态为scored/needs_clarification/abstained；数值0与null分开，不把任务失败当技术零分。新增能力见[接口导航](api.md)。提示每题最多2次有效提示、不扣金币，详情见第 8 节；同岗位只允许一场未完成、未过期会话；不同岗位可以并行。
 
-主进程 SDK 已提供 `listRoles()`、`createSession()`、`getProfile()`、`getPracticeRecommendations()`、`listReflections()`，以及 `getLearningStatus()`、`createLearningAssignment()`、`recordLearningEvent()`、`planLearningRetest()`、`pairLearningRetestSession()`、`getExperimentStatus()`、`evaluateExperiment()`、`rollbackExperiment()`（均校验返回 schema；`verifyPractice` 不暴露给公开 renderer stdio）。
+主进程 SDK 已提供 `listRoles()`、`createSession()`、`getProfile()`、`getPracticeRecommendations()`、`listReflections()`，以及 `getLearningStatus()`、`createLearningAssignment()`、`recordLearningEvent()`、`planLearningRetest()`、`pairLearningRetest()`、`getExperimentStatus()`、`evaluateExperiment()`、`rollbackExperiment()`（均校验返回 schema；`verifyPractice` 不暴露给公开 renderer stdio）。
 
 ### 3.1 SDK读取、分页与安全展示
 
@@ -120,7 +120,7 @@ live.reconcile的预算写入与唯一对账回执在同一事务：任一步失
 
 复测要排除原记录中答过但未评分/弃评的题，不能因没有分数就当作新题。冻结记录保存完整历史/本场已评分及报告内未评分题ID，最多4400条，不截断；仅展示未作答的题仍须由宿主完整已发题清单排除。已有冻结记录不自动补写，缺来源信息的旧记录不能因此追认为独立复测证据。点击或自报完成不等于核验完成，模拟配对不能混入真人校准。
 
-RSI首版只允许声明的单步追问深度调整，其余策略参数必须完全不变；评估、激活候选和实验快照恢复使用相同约束。正式策略发布/客户端采用仍未验收，离线实验结果不可冒充已上线或真实教学改善。Agent 侧现已提供 `learning.*` 与 `experiment.*` 协调器、stdio RPC 与测试 fixture；默认随包尚未注入数据库负责人正式 `LearningRepository` / `ExperimentRepository`（契约见[数据库交接 §8.5](database.md#85-学习复测与离线实验-repository-契约)），未注入时明确返回 unavailable，不能用模拟成功代替正式持久化交付。
+RSI首版只允许声明的单步追问深度调整，其余策略参数必须完全不变；评估、激活候选和实验快照恢复使用相同约束。正式策略发布/客户端采用仍未验收，离线实验结果不可冒充已上线或真实教学改善。Agent 侧现已提供 `learning.*` 与 `experiment.*` 协调器、stdio RPC，并在 `feature/agent` 默认随包接入 `@interview/local-db`（`profile v4`）的正式 `LearningRepository` / `ExperimentRepository`（契约见[数据库交接 §8.5](database.md#85-学习复测与离线实验-repository-契约)）；当宿主显式传入 `null` 禁用存储依赖时仍诚实返回 `LEARNING_STORAGE_UNAVAILABLE` / `EXPERIMENT_STORAGE_UNAVAILABLE`，不用模拟成功冒充。
 
 ## 8. 每题限次提示与辅助作答
 
@@ -139,7 +139,7 @@ RSI首版只允许声明的单步追问深度调整，其余策略参数必须�
 
 回答的 `assistance={kind:'hint-assisted',issueId,hintVersion,receiptIds}` 只能由宿主从持久回执注入，文字与确认语音走相同提交协调器；renderer不传自报“未辅助”。提示后的澄清可增加辅助回执，不能删除/替换已有回执。逐题反馈保留练习分和辅助标签，能力画像、跨会话独立能力证据、难度递进、复测校准及RSI候选依据排除辅助回答；报告不把辅助分声称为独立成绩。旧数据缺标记保持旧语义，不追认为已经验证独立性。
 
-`feature/agent`已提供核心状态机、宿主/RPC和repository注入接线；默认随包入口尚未接入正式repository，不宣称提示产品可用。数据库负责人按[数据库交接](database.md#84-限次提示-repository-契约)实现同profile连接上的持久化与迁移，联合验收后启用 `limited-hints-v1` 能力。桌面UI、真实用户体验和非开发机安装另行验收。
+`feature/agent` 已接入 `@interview/local-db` 的 `profile v3 -> v4` 升级及同 profile 连接上的正式 `HintRepository`（契约见[数据库交接](database.md#84-限次提示-repository-契约)），随包默认启用 `limited-hints-v1` 能力；仅当显式传入 `null` 禁用存储依赖时明确返回 `HINT_STORAGE_UNAVAILABLE`。桌面UI、真实用户体验和非开发机安装另行验收。
 
 ## 9. 本地子进程故障诊断与恢复
 
