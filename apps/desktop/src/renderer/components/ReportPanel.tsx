@@ -24,9 +24,9 @@ function QuoteExcerpt({
   auditMode: boolean;
 }) {
   return (
-    <div className="quote-box">
+    <div className="quote-rule" style={{ margin: '8px 0' }}>
       {auditMode && (
-        <div style={{ fontSize: 11, color: '#79e7ff', marginBottom: 4 }}>
+        <div className="sub-meta" style={{ color: '#79e7ff', marginBottom: 4 }}>
           原文坐标 UTF-16 [{start}, {end}] · {truncated ? '已截断' : '完整引用'} · 语义核验: not_verified
         </div>
       )}
@@ -71,6 +71,7 @@ export function ReportPanel({
   const [revision, setRevision] = useState<number | undefined>(undefined);
   const [recentSessions, setRecentSessions] = useState<LocalSessionView[]>([]);
   const [cardPreview, setCardPreview] = useState('');
+  const [expandedAnswerId, setExpandedAnswerId] = useState<string | null>(null);
 
   const loadPage = useCallback(
     async (targetSessionId: string, offset = 0, pinnedRev?: number) => {
@@ -101,8 +102,10 @@ export function ReportPanel({
       }
       setReport(repRes.data);
       if (repRes.data) setRevision(repRes.data.revision);
+      const nextItems = ansRes.ok ? ansRes.data.items : repRes.data?.answers ?? [];
       if (ansRes.ok) setAnswersPage(ansRes.data);
       if (sesRes.ok) setSessionMeta(sesRes.data);
+      setExpandedAnswerId(nextItems[0]?.answerId ?? null);
       setCardPreview('');
     },
     [bridge, onToast],
@@ -153,191 +156,219 @@ export function ReportPanel({
     setCardPreview(text);
     try {
       await navigator.clipboard?.writeText(text);
-      onToast('已复制「脱敏挑战卡」（零原始回答正文），可到「08 竞技场」与好友对比！');
+      onToast('已复制「脱敏挑战卡」，可到「08 竞技场」与好友对比。');
     } catch {
-      onToast('已生成「脱敏挑战卡」（见下方预览区可手动复制）');
+      onToast('已生成「脱敏挑战卡」，可在上方预览区复制。');
     }
   };
 
   return (
     <section className={`panel${active ? ' active' : ''}`} id="report">
       <div className="page-head">
-        <div className="over">BATTLE RESULT / SETTLEMENT & EVIDENCE</div>
-        <h1>面试战报</h1>
-        <div className="sub">
-          {report
-            ? auditMode
-              ? `会话 ${report.sessionId} · 策略 ${report.policyVersion} · 模式 ${report.evidenceMode} · ${report.aggregation}`
-              : `${rpgMeta.sessionTags[report.sessionId]?.title ?? '标准结算战报'} · 严格区分 0 分与诚实弃评 (null)`
-            : '逐题证据与分维评估（区分 0 分与 null 弃评）'}
+        <div className="page-head-left">
+          <span className="page-num">02</span>
+          <h1>面试战报</h1>
+          {report && report.warnings.length > 0 && (
+            <span className="boundary-tag" title={report.warnings.join('；')}>
+              诚实声明
+            </span>
+          )}
         </div>
+        {report && (
+          <div className="page-head-right">
+            <button type="button" className="btn secondary sm" onClick={() => void handleCopyChallengeCard()}>
+              复制挑战卡
+            </button>
+            <button type="button" className="btn secondary sm" onClick={handleExportMarkdown}>
+              导出 MD
+            </button>
+            <button type="button" className="btn sm" onClick={() => onCreateTaskFromReport(inferredRoleId)}>
+              去修炼 ↗
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="detail">
         <div className="scroll-box">
           {!report && !loading ? (
-            <div className="glass">
-              <div className="micro">NO COMPLETED REPORT SELECTED</div>
-              <p className="tip">暂无可展示的已完成战报。请先完成一场面试（至少答 1 题即可结算），或切到右上角「DEMO 演示视角」查看满血样本战报。</p>
+            <div className="quote-rule" style={{ maxWidth: 640 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>暂无已结算战报</div>
+              <p className="tip">完成一场面试后将生成逐题证据战报，也可开启右上角「DEMO 演示」一键预览完整战报。</p>
               {recentSessions.filter((s) => s.hasReport).length > 0 && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                   {recentSessions
                     .filter((s) => s.hasReport)
                     .map((s) => (
                       <button key={s.sessionId} type="button" className="btn sm" onClick={() => void loadPage(s.sessionId, 0)}>
-                        打开 {s.sessionId}
+                        打开 {s.sessionId.slice(0, 12)}
                       </button>
                     ))}
                 </div>
               )}
-              <div style={{ marginTop: 12 }}>
-                <button type="button" className="btn" onClick={onRestartRoles}>
-                  开始一场面试 ↗
-                </button>
-              </div>
+              <button type="button" className="btn" style={{ marginTop: 12 }} onClick={onRestartRoles}>
+                开始一场面试 ↗
+              </button>
             </div>
           ) : report && rankResult ? (
             <>
-              <div className="glass" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              {auditMode && (
+                <div className="audit-strip">
+                  sessionId={report.sessionId} · policy={report.policyVersion} · mode={report.evidenceMode} · {report.aggregation}
+                  {report.warnings.length > 0 ? ` ｜ 边界声明：${report.warnings.join('；')}` : ''}
+                </div>
+              )}
+
+              <div className="metric-rail">
+                <div className="metric-cell" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                   <div className="rank-stamp">{rankResult.grade}</div>
                   <div>
-                    <div className="micro">BATTLE SETTLEMENT / 独立评估定级</div>
-                    <strong style={{ fontSize: 16, color: '#fff' }}>{rankResult.label}</strong>
-                    <div className="tip" style={{ margin: '3px 0 0', fontSize: 12 }}>
-                      独立无辅助均分：
-                      {rankResult.avgIndependentScore !== null ? `${Math.round(rankResult.avgIndependentScore * 100)}%` : '暂无'} ·
-                      隔离提示作答 {rankResult.assistedCount} 题 · 本地 Coins 余额 {rpgMeta.coinsBalance}
-                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 800, color: '#ffffff' }}>{rankResult.label}</div>
+                    <div className="sub-meta">{rpgMeta.sessionTags[report.sessionId]?.title ?? '标准结算'}</div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn sm" onClick={() => void handleCopyChallengeCard()}>
-                    复制脱敏挑战卡
-                  </button>
-                  <button type="button" className="btn secondary sm" onClick={handleExportMarkdown}>
-                    导出 Markdown 战报
-                  </button>
-                  <button type="button" className="btn sm" onClick={() => onCreateTaskFromReport(inferredRoleId)}>
-                    去修炼薄弱项 ↗
-                  </button>
+                <div className="metric-cell">
+                  <div className="metric-val">
+                    {rankResult.avgIndependentScore !== null ? `${Math.round(rankResult.avgIndependentScore * 100)}%` : '--'}
+                  </div>
+                  <div className="metric-label">独立无辅助均分</div>
+                </div>
+                <div className="metric-cell">
+                  <div className="metric-val">
+                    {report.coverage.scoredAnswers} / {report.coverage.totalAnswers}
+                  </div>
+                  <div className="metric-label">已评分题数</div>
+                </div>
+                <div className="metric-cell" title="不会或未把握题目记 null 弃评，不扣零分">
+                  <div className="metric-val">{report.coverage.unscoredAnswers}</div>
+                  <div className="metric-label">诚实弃评 (null)</div>
+                </div>
+                <div className="metric-cell" title="含提示作答已从独立能力分剥离">
+                  <div className="metric-val">{rankResult.assistedCount}</div>
+                  <div className="metric-label">提示隔离题数</div>
                 </div>
               </div>
 
               {cardPreview && (
-                <div className="glass">
-                  <div className="micro">REDACTED CHALLENGE CARD / 隐私脱敏挑战卡（不含任何原始回答正文）</div>
-                  <pre style={{ margin: 0, fontSize: 11, color: '#aef9ff', overflowX: 'auto' }}>{cardPreview}</pre>
+                <div className="quote-rule" style={{ marginBottom: 20 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <strong>脱敏挑战卡（不含原始回答正文）</strong>
+                    <button type="button" className="util-btn" onClick={() => setCardPreview('')}>
+                      收起
+                    </button>
+                  </div>
+                  <pre style={{ margin: 0, fontSize: 12, color: '#aef9ff', overflowX: 'auto' }}>{cardPreview}</pre>
                 </div>
               )}
 
-              <div className="stat-row">
-                <div className="stat">
-                  <strong>{report.coverage.scoredAnswers}</strong>
-                  <p>已评分题数（总题数 {report.coverage.totalAnswers}）</p>
-                </div>
-                <div className="stat">
-                  <strong>{report.coverage.unscoredAnswers}</strong>
-                  <p>未评分 / 诚实弃评（记 null 非 0 分）</p>
-                </div>
-                <div className="stat">
-                  <strong style={{ fontSize: 22 }}>{report.evidenceMode}</strong>
-                  <p>证据来源模式 · 不跨量规合成总分</p>
-                </div>
+              <div className="sec-title">
+                <span>分维掌握度</span>
+                <span className="sub-meta">按独立无辅助作答汇总</span>
               </div>
-
-              {report.warnings.length > 0 && (
-                <div className="glass">
-                  <div className="micro">HONEST BOUNDARIES / 诚信与发布声明</div>
-                  {report.warnings.map((w, idx) => (
-                    <div key={idx} className="tip" style={{ margin: '2px 0' }}>
-                      • {w}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="glass">
-                <div className="micro">SKILL COVERAGE / 技能掌握度</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '4px 36px', marginBottom: 24 }}>
                 {report.skills.map((s) => (
                   <div key={s.skillId} className="skill-bar-row">
                     <span>{s.label}</span>
                     <div className="bar-track">
                       <div className="bar-fill" style={{ width: `${Math.round((s.mastery ?? 0) * 100)}%` }} />
                     </div>
-                    <span>
-                      {s.mastery === null ? '无独立分 (null)' : `${Math.round(s.mastery * 100)}%`} · 置信 {Math.round(s.confidence * 100)}%
+                    <span style={{ textAlign: 'right' }}>
+                      {s.mastery === null ? '无独立分' : `${Math.round(s.mastery * 100)}%`} · 置信 {Math.round(s.confidence * 100)}%
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="micro" style={{ margin: '12px 0 8px' }}>
-                ANSWER PAGE / 第 {(answersPage?.offset ?? 0) + 1}–{(answersPage?.offset ?? 0) + items.length} 条（共{' '}
-                {answersPage?.total ?? items.length} 条{auditMode ? ` · revision=${revision}` : ''}）
+              <div className="sec-title">
+                <span>
+                  逐题证据明细（第 {(answersPage?.offset ?? 0) + 1}–{(answersPage?.offset ?? 0) + items.length} / {answersPage?.total ?? items.length} 条）
+                </span>
+                {auditMode && <span className="sub-meta">revision={revision}</span>}
               </div>
 
-              {items.map((a, idx) => (
-                <div key={a.answerId} className="report-line">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                    <strong>
-                      0{(answersPage?.offset ?? 0) + idx + 1} / {a.questionText}
-                    </strong>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="status-chip">
-                        {a.status === 'scored'
-                          ? `得分 ${a.normalizedScore !== null ? Math.round(a.normalizedScore * 100) + '%' : 'null'}`
-                          : a.status === 'abstained'
-                            ? `已弃评 (null / ${a.reason ?? ''})`
-                            : '待澄清 (null)'}
-                      </span>
-                      {a.assistance && (
-                        <span className="status-chip warn">
-                          战术提示·已隔离（{a.assistance.receiptIds.length} 次提示不计独立分）
-                        </span>
-                      )}
-                      {auditMode && a.withheldFeedbackCount > 0 && (
-                        <span className="status-chip warn">暂缓反馈 {a.withheldFeedbackCount} 条</span>
-                      )}
-                    </div>
-                  </div>
-                  {auditMode && (
-                    <div className="tip" style={{ fontSize: 12 }}>
-                      量规版本: {a.rubricVersion} · 作用域: {a.scope} · 反馈状态: {a.feedbackStatus}
-                    </div>
-                  )}
-                  {a.criteria.length > 0 && (
-                    <div style={{ margin: '8px 0' }}>
-                      {a.criteria.map((c) => (
-                        <div key={c.id} className="skill-bar-row">
-                          <span>{c.label}</span>
-                          <div className="bar-track">
-                            <div
-                              className="bar-fill"
-                              style={{ width: `${c.score !== null ? Math.round((c.score / c.maxScore) * 100) : 0}%` }}
-                            />
-                          </div>
-                          <span>{c.score !== null ? `${c.score} / ${c.maxScore}` : 'null'}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {a.evidence.map((ev) => (
-                    <QuoteExcerpt
-                      key={ev.id}
-                      start={ev.start}
-                      end={ev.end}
-                      excerpt={ev.excerpt}
-                      truncated={ev.truncated}
-                      auditMode={auditMode}
-                    />
-                  ))}
-                  {a.strengths.length > 0 && <div className="tip">亮点：{a.strengths.join('；')}</div>}
-                  {a.improvements.length > 0 && <div className="tip">改进方向：{a.improvements.join('；')}</div>}
+              <div className="ruled-table">
+                <div className="ruled-head" style={{ gridTemplateColumns: '56px 1fr 130px 110px 44px' }}>
+                  <span>题号</span>
+                  <span>考察题目</span>
+                  <span>隔离标记</span>
+                  <span style={{ textAlign: 'right' }}>评估结果</span>
+                  <span />
                 </div>
-              ))}
+                {items.map((a, idx) => {
+                  const isOpen = expandedAnswerId === a.answerId;
+                  const scoreText =
+                    a.status === 'scored'
+                      ? a.normalizedScore !== null
+                        ? `${Math.round(a.normalizedScore * 100)}%`
+                        : 'null'
+                      : a.status === 'abstained'
+                        ? '弃评 null'
+                        : '待澄清';
+                  return (
+                    <div key={a.answerId}>
+                      <button
+                        type="button"
+                        className="ruled-row ruled-row-btn"
+                        style={{ gridTemplateColumns: '56px 1fr 130px 110px 44px' }}
+                        onClick={() => setExpandedAnswerId(isOpen ? null : a.answerId)}
+                      >
+                        <span style={{ color: '#84ebff', fontWeight: 800 }}>0{(answersPage?.offset ?? 0) + idx + 1}</span>
+                        <span style={{ fontWeight: 700, color: '#ffffff' }}>{a.questionText}</span>
+                        <span>{a.assistance ? <span className="rpg-pill gold">提示隔离</span> : <span className="sub-meta">独立作答</span>}</span>
+                        <span style={{ textAlign: 'right', fontWeight: 800, color: a.status === 'abstained' ? '#ffd3de' : '#9efaff' }}>
+                          {scoreText}
+                        </span>
+                        <span style={{ textAlign: 'right', color: '#8deeff' }}>{isOpen ? '▾' : '▸'}</span>
+                      </button>
 
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '10px 0 16px', flexWrap: 'wrap' }}>
+                      {isOpen && (
+                        <div className="ruled-expand">
+                          {auditMode && (
+                            <div className="sub-meta" style={{ marginBottom: 8 }}>
+                              量规 {a.rubricVersion} · scope={a.scope} · feedback={a.feedbackStatus}
+                              {a.withheldFeedbackCount > 0 ? ` · withheld=${a.withheldFeedbackCount}` : ''}
+                            </div>
+                          )}
+                          {a.criteria.length > 0 && (
+                            <div style={{ marginBottom: 10 }}>
+                              {a.criteria.map((c) => (
+                                <div key={c.id} className="skill-bar-row">
+                                  <span>{c.label}</span>
+                                  <div className="bar-track">
+                                    <div
+                                      className="bar-fill"
+                                      style={{ width: `${c.score !== null ? Math.round((c.score / c.maxScore) * 100) : 0}%` }}
+                                    />
+                                  </div>
+                                  <span style={{ textAlign: 'right' }}>{c.score !== null ? `${c.score} / ${c.maxScore}` : 'null'}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {a.evidence.map((ev) => (
+                            <QuoteExcerpt
+                              key={ev.id}
+                              start={ev.start}
+                              end={ev.end}
+                              excerpt={ev.excerpt}
+                              truncated={ev.truncated}
+                              auditMode={auditMode}
+                            />
+                          ))}
+                          {a.strengths.length > 0 && <div className="body-copy">亮点：{a.strengths.join('；')}</div>}
+                          {a.improvements.length > 0 && (
+                            <div className="body-copy" style={{ color: '#cbeeff', marginTop: 4 }}>
+                              改进方向：{a.improvements.join('；')}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '14px 0 22px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn secondary sm"
@@ -358,31 +389,34 @@ export function ReportPanel({
                 >
                   下一页 →
                 </button>
+                <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={onRestartRoles}>
+                  继续挑战新面试 ↗
+                </button>
               </div>
 
               {report.studyPlan.length > 0 && (
-                <div className="glass">
-                  <div className="micro">STUDY PLAN / 建议修炼计划</div>
+                <div style={{ paddingTop: 14, borderTop: '1px solid rgba(105, 255, 240, 0.18)' }}>
+                  <div className="sec-title">
+                    <span>建议修炼计划</span>
+                    <button type="button" className="btn sm" onClick={() => onCreateTaskFromReport(inferredRoleId)}>
+                      创建针对性复测 ↗
+                    </button>
+                  </div>
                   {report.studyPlan.map((p) => (
-                    <div key={p.skillId} style={{ marginBottom: 8 }}>
-                      <strong>
-                        {p.label}（建议 {p.minutes} 分钟）
+                    <div key={p.skillId} style={{ padding: '8px 0', borderBottom: '1px solid rgba(105, 255, 240, 0.1)' }}>
+                      <strong style={{ color: '#ffffff' }}>
+                        {p.label} · 建议 {p.minutes} 分钟
                       </strong>
-                      <div className="tip">{p.actions.join(' · ')}</div>
+                      <div className="sub-meta" style={{ fontSize: 13, marginTop: 3 }}>
+                        {p.actions.join(' · ')}
+                      </div>
                     </div>
                   ))}
-                  <button type="button" className="btn sm" onClick={() => onCreateTaskFromReport(inferredRoleId)}>
-                    前往修炼任务创建针对性复测 ↗
-                  </button>
                 </div>
               )}
-
-              <button type="button" className="btn" onClick={onRestartRoles}>
-                继续挑战新面试 ↗
-              </button>
             </>
           ) : (
-            <div className="glass">正在加载战报...</div>
+            <div className="body-copy">正在加载战报...</div>
           )}
         </div>
       </div>

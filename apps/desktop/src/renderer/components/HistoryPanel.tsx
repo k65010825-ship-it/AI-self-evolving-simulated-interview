@@ -24,6 +24,7 @@ export function HistoryPanel({
   const [roleFilter, setRoleFilter] = useState<'all' | RoleId>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'reported' | 'active'>('all');
   const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string>('');
 
   useEffect(() => {
     if (!active) return;
@@ -50,81 +51,154 @@ export function HistoryPanel({
     });
   }, [sessions, roleFilter, statusFilter, query, rpgMeta.sessionTags]);
 
+  const activeItem = filtered.find((s) => s.sessionId === selectedId) ?? filtered[0] ?? null;
+  const activeTag = activeItem ? rpgMeta.sessionTags[activeItem.sessionId] : undefined;
+
   return (
     <section className={`panel${active ? ' active' : ''}`} id="history">
       <div className="page-head">
-        <div className="over">SAVE DATA / LOCAL SQLITE ARCHIVE v4</div>
-        <h1>历史档案</h1>
-        <div className="sub">基于本机 SQLite 正式会话存档（支持按岗位/状态检索，区分已结算战报与断点可恢复场次）</div>
-      </div>
-      <div className="detail">
-        <div className="scroll-box">
-          <div className="glass" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="page-head-left">
+          <span className="page-num">03</span>
+          <h1>历史档案</h1>
+          <span className="sub-meta">共 {sessions.length} 场本地 SQLite 存档</span>
+        </div>
+        <div className="page-head-right">
+          <div className="seg-rail" role="tablist" aria-label="按岗位筛选">
             {(['all', 'java-backend', 'web-frontend'] as const).map((r) => (
-              <button key={r} type="button" className={`btn sm${roleFilter === r ? '' : ' secondary'}`} onClick={() => setRoleFilter(r)}>
+              <button key={r} type="button" className={`seg-btn${roleFilter === r ? ' active' : ''}`} onClick={() => setRoleFilter(r)}>
                 {r === 'all' ? '全部岗位' : r === 'java-backend' ? 'Java 后端' : 'Web 前端'}
               </button>
             ))}
-            {(['all', 'reported', 'active'] as const).map((st) => (
-              <button key={st} type="button" className={`util-btn${statusFilter === st ? ' active' : ''}`} onClick={() => setStatusFilter(st)}>
-                {st === 'all' ? '全部状态' : st === 'reported' ? '已结算战报' : '进行中可恢复'}
-              </button>
-            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="detail">
+        <div className="split-pane">
+          <div className="split-list">
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+              <div className="seg-rail">
+                {(['all', 'reported', 'active'] as const).map((st) => (
+                  <button key={st} type="button" className={`seg-btn${statusFilter === st ? ' active' : ''}`} onClick={() => setStatusFilter(st)}>
+                    {st === 'all' ? '全部状态' : st === 'reported' ? '已结算' : '进行中'}
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
+              className="underline-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索场次名称或 sessionId..."
-              style={{
-                flex: 1,
-                minWidth: 180,
-                padding: '5px 9px',
-                background: 'rgba(3, 18, 42, 0.85)',
-                border: '1px solid rgba(105, 255, 240, 0.4)',
-                color: '#e8fbff',
-                fontSize: 12,
-              }}
+              placeholder="检索场次标题或 sessionId..."
             />
+
+            <div className="split-list-scroll">
+              {loading ? (
+                <div className="body-copy" style={{ padding: 12 }}>
+                  正在读取本机 SQLite 存档...
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="body-copy" style={{ padding: 12, color: '#a9d8f2' }}>
+                  暂无匹配的面试档案。完成一次模拟面试或切至「DEMO 演示」可查看样例。
+                </div>
+              ) : (
+                filtered.map((s) => {
+                  const tag = rpgMeta.sessionTags[s.sessionId];
+                  const selected = activeItem?.sessionId === s.sessionId;
+                  return (
+                    <button
+                      key={s.sessionId}
+                      type="button"
+                      className={`split-row${selected ? ' active' : ''}`}
+                      onClick={() => setSelectedId(s.sessionId)}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div className="split-row-title">{tag?.title ?? `${s.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'} 实战会话`}</div>
+                        <div className="sub-meta" style={{ marginTop: 4 }}>
+                          {new Date(s.startedAt).toLocaleDateString('zh-CN')} · {s.roleId === 'java-backend' ? 'Java' : 'Web'}
+                          {s.needsClarification ? ' · 待澄清' : ''}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: s.hasReport ? '#8ef4ff' : '#ffe3a3' }}>
+                          {s.hasReport ? '已结算' : '进行中'}
+                        </div>
+                        <div className="sub-meta">{s.submittedCount} 题</div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
 
-          {loading ? (
-            <div className="glass">正在读取本机会话记录...</div>
-          ) : filtered.length === 0 ? (
-            <div className="glass">暂无匹配的本地面试档案。选择关卡开始第一场模拟面试后，记录会安全落入本机 SQLite。</div>
-          ) : (
-            filtered.map((s) => {
-              const tag = rpgMeta.sessionTags[s.sessionId];
-              return (
-                <div key={s.sessionId} className="listline" style={{ cursor: 'default' }}>
-                  <div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                      <span className="rpg-pill">{s.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'}</span>
-                      {tag && <span className="rpg-pill gold">{tag.title}</span>}
-                      {tag?.hintsDisabled && <span className="rpg-pill warn">0 提示竞技规则</span>}
-                      {auditMode && <span style={{ fontFamily: 'monospace', fontSize: 11, color: '#90f2ff' }}>{s.sessionId} · rev={s.revision}</span>}
-                    </div>
-                    <strong>
-                      {s.hasReport ? '已结算战报' : `进行中 (${s.phase})`} · 已提交 {s.submittedCount} 题（评分 {s.scoredCount} / 弃评 {s.unscoredCount}）
-                    </strong>
-                    <div style={{ fontSize: 12, color: '#bfe9fc' }}>
-                      {new Date(s.startedAt).toLocaleString('zh-CN')} · 模式 {s.mode === 'live' ? '在线模型' : '离线确定性'}
-                      {s.needsClarification ? ' · 待澄清追问' : ''}
-                    </div>
+          <div className="split-detail">
+            {!activeItem ? (
+              <div className="tip">从左侧列表中选择任意一场历史面试查看详细信息。</div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+                  <span className={`rpg-pill${activeItem.hasReport ? '' : ' gold'}`}>
+                    {activeItem.hasReport ? '已结算战报' : `进行中 · ${activeItem.phase}`}
+                  </span>
+                  <span className="rpg-pill">{activeItem.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'}</span>
+                  {activeTag?.hintsDisabled && <span className="rpg-pill warn">禁提示竞技规则</span>}
+                </div>
+
+                <h2 style={{ margin: '0 0 18px', fontSize: 22, fontWeight: 900, color: '#ffffff' }}>
+                  {activeTag?.title ?? '标准模拟面试存档'}
+                </h2>
+
+                <div className="metric-rail" style={{ marginBottom: 20 }}>
+                  <div className="metric-cell">
+                    <div className="metric-val">{activeItem.submittedCount}</div>
+                    <div className="metric-label">已提交作答</div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                    {s.hasReport ? (
-                      <button type="button" className="btn sm" onClick={() => onOpenReport(s.sessionId)}>
-                        查看战报 ↗
-                      </button>
-                    ) : (
-                      <button type="button" className="btn secondary sm" onClick={() => onResumeSession(s.sessionId)}>
-                        恢复会话 ↗
-                      </button>
-                    )}
+                  <div className="metric-cell">
+                    <div className="metric-val">{activeItem.scoredCount}</div>
+                    <div className="metric-label">有效得分题数</div>
+                  </div>
+                  <div className="metric-cell">
+                    <div className="metric-val">{activeItem.unscoredCount}</div>
+                    <div className="metric-label">诚实弃评 (null)</div>
                   </div>
                 </div>
-              );
-            })
-          )}
+
+                <div className="ruled-table" style={{ marginBottom: 22 }}>
+                  <div className="ruled-row" style={{ gridTemplateColumns: '140px 1fr' }}>
+                    <span className="sub-meta">开始时间</span>
+                    <span>{new Date(activeItem.startedAt).toLocaleString('zh-CN')}</span>
+                  </div>
+                  <div className="ruled-row" style={{ gridTemplateColumns: '140px 1fr' }}>
+                    <span className="sub-meta">运行模式</span>
+                    <span>{activeItem.mode === 'live' ? '在线真实模型 (Live)' : '离线确定性校验'}</span>
+                  </div>
+                  <div className="ruled-row" style={{ gridTemplateColumns: '140px 1fr' }}>
+                    <span className="sub-meta">提示规则</span>
+                    <span>{activeTag?.hintsDisabled ? '标准竞技禁提示 (0 次)' : '每题 2 次免费提示'}</span>
+                  </div>
+                  {auditMode && (
+                    <div className="ruled-row" style={{ gridTemplateColumns: '140px 1fr' }}>
+                      <span className="sub-meta">审计标识</span>
+                      <span style={{ fontFamily: 'Consolas, monospace', fontSize: 13 }}>
+                        {activeItem.sessionId} · rev={activeItem.revision}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {activeItem.hasReport ? (
+                  <button type="button" className="btn" onClick={() => onOpenReport(activeItem.sessionId)}>
+                    查看正式战报 ↗
+                  </button>
+                ) : (
+                  <button type="button" className="btn" onClick={() => onResumeSession(activeItem.sessionId)}>
+                    从断点继续恢复会话 ↗
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>

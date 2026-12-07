@@ -141,7 +141,7 @@ export function Drawers({
     if (!res.ok) onToast(`${res.code}: ${res.message}`);
     else {
       setFbMsg('');
-      onToast(`反馈已提交（ID: ${res.data.id}），仅最小化产品反馈，不上传面试答案。`);
+      onToast(`反馈已提交（ID: ${res.data.id}），不上传面试答案。`);
     }
   };
 
@@ -196,14 +196,10 @@ export function Drawers({
   return (
     <div className="drawer-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="micro" style={{ margin: 0 }}>
-            {kind === 'account'
-              ? 'CENTRAL ACCOUNT / CONTENT PACK / FEEDBACK'
-              : kind === 'vault'
-                ? 'WINDOWS DPAPI SAFE STORAGE VAULT'
-                : 'BOUNDED STDIO PROCESS DIAGNOSTICS'}
-          </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 12, borderBottom: '1px solid rgba(105, 255, 240, 0.22)' }}>
+          <strong style={{ fontSize: 16, color: '#ffffff' }}>
+            {kind === 'account' ? '账号与内容包' : kind === 'vault' ? '系统模型凭证 (DPAPI)' : '进程运行诊断'}
+          </strong>
           <button type="button" className="util-btn" onClick={onClose}>
             ✕ 关闭
           </button>
@@ -211,12 +207,12 @@ export function Drawers({
 
         {kind === 'account' && (
           <>
-            <div className="glass">
+            <div className="drawer-section">
               <div className="field">
                 <label htmlFor="apiUrlInput">中央管理服务地址（远程强制 HTTPS，本机允许 HTTP）</label>
-                <input id="apiUrlInput" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+                <input id="apiUrlInput" className="underline-input" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
                 <button type="button" className="btn secondary sm" onClick={() => void handleSaveApiUrl()}>
                   保存地址
                 </button>
@@ -226,29 +222,30 @@ export function Drawers({
               </div>
             </div>
 
-            <div className="glass">
-              <div className="micro">ACCOUNT AUTH (TOKEN 仅存于主进程内存)</div>
+            <div className="drawer-section">
+              <div className="sec-title">
+                <span>账号登录</span>
+                <span className="sub-meta">Token 仅存主进程内存</span>
+              </div>
               {account?.connected && account.user ? (
                 <div>
                   <p className="tip">
                     当前账号：<strong>{account.user.displayName}</strong> ({account.user.email}) · 角色 {account.user.role}
                   </p>
-                  <p className="tip" style={{ fontSize: 11 }}>
-                    登录不会自动上传本机面试答案或音频；各账号本地 SQLite 档案严格隔离。
-                  </p>
+                  <p className="sub-meta">登录不会上传本机答案或音频；各账号 SQLite 档案严格隔离。</p>
                   <button type="button" className="btn danger sm" disabled={busy} onClick={() => void handleLogout()}>
                     退出登录并切回 guest
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gap: 8 }}>
+                <div style={{ display: 'grid', gap: 10 }}>
                   <div className="field">
                     <label htmlFor="accEmail">邮箱</label>
-                    <input id="accEmail" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    <input id="accEmail" className="underline-input" value={email} onChange={(e) => setEmail(e.target.value)} />
                   </div>
                   <div className="field">
                     <label htmlFor="accPwd">密码（本地演示学生密码：StudentDev123!）</label>
-                    <input id="accPwd" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <input id="accPwd" className="underline-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
                   </div>
                   <button type="button" className="btn sm" disabled={busy} onClick={() => void handleLogin()}>
                     登录中央账号
@@ -257,17 +254,19 @@ export function Drawers({
               )}
             </div>
 
-            <div className="glass">
-              <div className="micro">CONTENT RELEASES & LOCAL PACK VERIFY</div>
+            <div className="drawer-section">
+              <div className="sec-title">
+                <span>内容包与离线签名校验</span>
+              </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="btn secondary sm" onClick={() => void handleCheckRelease('java-backend')}>
-                  查 Java 已发布包
+                  查 Java 发布包
                 </button>
                 <button type="button" className="btn secondary sm" onClick={() => void handleCheckRelease('web-frontend')}>
-                  查 Web 已发布包
+                  查 Web 发布包
                 </button>
                 <button type="button" className="btn sm" onClick={() => void handleVerifyLocalPack('java-backend')}>
-                  选择并校验本地离线包
+                  校验本地离线包
                 </button>
               </div>
               {releaseMsg && <p className="tip">{releaseMsg}</p>}
@@ -280,12 +279,14 @@ export function Drawers({
             </div>
 
             {account?.connected && (
-              <div className="glass">
-                <div className="micro">MINIMAL PRODUCT FEEDBACK</div>
-                <div style={{ display: 'grid', gap: 8 }}>
+              <div className="drawer-section">
+                <div className="sec-title">
+                  <span>最小化产品反馈</span>
+                </div>
+                <div style={{ display: 'grid', gap: 10 }}>
                   <div className="field">
                     <label htmlFor="fbCat">反馈类别</label>
-                    <select id="fbCat" value={fbCategory} onChange={(e) => setFbCategory(e.target.value as typeof fbCategory)}>
+                    <select id="fbCat" className="underline-select" value={fbCategory} onChange={(e) => setFbCategory(e.target.value as typeof fbCategory)}>
                       <option value="question_quality">题目质量</option>
                       <option value="report_accuracy">战报准确度</option>
                       <option value="audio_quality">语音体验</option>
@@ -297,6 +298,7 @@ export function Drawers({
                     <label htmlFor="fbRate">评分 (1–5)</label>
                     <input
                       id="fbRate"
+                      className="underline-input"
                       type="number"
                       min={1}
                       max={5}
@@ -306,7 +308,7 @@ export function Drawers({
                   </div>
                   <div className="field">
                     <label htmlFor="fbText">意见说明</label>
-                    <textarea id="fbText" rows={2} value={fbMsg} onChange={(e) => setFbMsg(e.target.value)} />
+                    <textarea id="fbText" className="underline-textarea" rows={2} value={fbMsg} onChange={(e) => setFbMsg(e.target.value)} />
                   </div>
                   <button type="button" className="btn sm" onClick={() => void handleSubmitFeedback()}>
                     提交产品反馈
@@ -319,26 +321,24 @@ export function Drawers({
 
         {kind === 'vault' && (
           <>
-            <div className="glass">
-              <p className="tip">
-                系统加密状态：<strong>{vaultAvailable ? '已启用 (Electron safeStorage / Windows DPAPI)' : '不可用'}</strong>
+            <div className="drawer-section">
+              <p className="tip" style={{ marginTop: 0 }}>
+                系统加密状态：<strong>{vaultAvailable ? '已启用 (Windows DPAPI / safeStorage)' : '不可用'}</strong>
               </p>
-              <p className="tip" style={{ fontSize: 12 }}>
-                API Key 由 Electron 主进程加密落盘并经私有 stdio 凭证帧按需提供，绝不写入安装包、.env、SQLite 或回传给渲染进程。
-              </p>
+              <p className="sub-meta">API Key 由主进程加密落盘并经私有 stdio 凭证帧按需提供，绝不写入 .env 或 SQLite。</p>
             </div>
-            <div className="glass" style={{ display: 'grid', gap: 8 }}>
+            <div className="drawer-section" style={{ display: 'grid', gap: 10 }}>
               <div className="field">
-                <label htmlFor="cRef">引用标识 (credentialRef)</label>
-                <input id="cRef" value={credRef} onChange={(e) => setCredRef(e.target.value)} />
+                <label htmlFor="cRef">引用标识</label>
+                <input id="cRef" className="underline-input" value={credRef} onChange={(e) => setCredRef(e.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor="cLabel">显示备注</label>
-                <input id="cLabel" value={credLabel} onChange={(e) => setCredLabel(e.target.value)} />
+                <input id="cLabel" className="underline-input" value={credLabel} onChange={(e) => setCredLabel(e.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor="cCap">适用能力</label>
-                <select id="cCap" value={credCap} onChange={(e) => setCredCap(e.target.value as CredentialCapability)}>
+                <select id="cCap" className="underline-select" value={credCap} onChange={(e) => setCredCap(e.target.value as CredentialCapability)}>
                   <option value="llm">LLM 大模型</option>
                   <option value="asr">ASR 语音转写</option>
                   <option value="tts">TTS 语音播报</option>
@@ -346,21 +346,23 @@ export function Drawers({
               </div>
               <div className="field">
                 <label htmlFor="cSec">密钥明文（保存后立即清空，绝不回显）</label>
-                <input id="cSec" type="password" value={credSecret} onChange={(e) => setCredSecret(e.target.value)} />
+                <input id="cSec" className="underline-input" type="password" value={credSecret} onChange={(e) => setCredSecret(e.target.value)} />
               </div>
               <button type="button" className="btn sm" disabled={busy || !vaultAvailable} onClick={() => void handleSaveCred()}>
                 加密保存至系统凭证库
               </button>
             </div>
-            <div className="glass">
-              <div className="micro">SAVED CREDENTIAL REFERENCES ({creds.length})</div>
+            <div className="drawer-section" style={{ borderBottom: 0 }}>
+              <div className="sec-title">
+                <span>已保存凭证引用 ({creds.length})</span>
+              </div>
               {creds.length === 0 ? (
                 <p className="tip">尚未保存任何凭证。</p>
               ) : (
                 creds.map((c) => (
-                  <div key={c.ref} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #69fff022' }}>
+                  <div key={c.ref} className="ruled-row" style={{ gridTemplateColumns: '1fr auto', padding: '8px 4px' }}>
                     <div>
-                      <strong>{c.label}</strong> ({c.ref}) · [{c.capability.toUpperCase()}]
+                      <strong>{c.label}</strong> <span className="sub-meta">({c.ref}) · {c.capability.toUpperCase()}</span>
                     </div>
                     <button type="button" className="btn danger sm" onClick={() => void handleDeleteCred(c.ref)}>
                       删除
@@ -374,24 +376,22 @@ export function Drawers({
 
         {kind === 'diagnostics' && (
           <>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 10 }}>
               <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void loadDrawer()}>
                 刷新诊断快照
               </button>
               <button type="button" className="btn sm" disabled={busy} onClick={() => void handleRestartAgent()}>
-                优雅排空并重启 Agent
+                排空并重启 Agent
               </button>
             </div>
-            <div className="glass">
-              <p className="tip" style={{ fontSize: 12 }}>
-                仅保留最近 64 条脱敏白名单阶段事件（不含答案、路径、凭证或模型输出）。丢弃计数：{diag?.discarded ?? 0}
-              </p>
-              <div style={{ fontFamily: 'Consolas, monospace', fontSize: 11, maxHeight: 460, overflowY: 'auto' }}>
+            <div>
+              <p className="sub-meta">仅保留最近 64 条脱敏白名单事件（不含答案或凭证）。丢弃计数：{diag?.discarded ?? 0}</p>
+              <div style={{ fontFamily: 'Consolas, monospace', fontSize: 12, maxHeight: 460, overflowY: 'auto' }}>
                 {(diag?.events ?? []).length === 0 ? (
                   <div className="tip">暂无诊断事件。</div>
                 ) : (
                   (diag?.events ?? []).map((ev) => (
-                    <div key={`${ev.source}-${ev.seq}`} style={{ padding: '4px 0', borderBottom: '1px solid #69fff018' }}>
+                    <div key={`${ev.source}-${ev.seq}`} style={{ padding: '6px 0', borderBottom: '1px solid rgba(105, 255, 240, 0.14)' }}>
                       #{ev.seq} [{ev.source}/{ev.stage}] <strong>{ev.code}</strong>
                       {ev.method ? ` · ${ev.method}` : ''}
                       {ev.failureCode ? ` · fail=${ev.failureCode}` : ''}

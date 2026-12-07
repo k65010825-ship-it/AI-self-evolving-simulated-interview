@@ -85,11 +85,11 @@ export function HomePanel({
       </div>
       <div className="main-desc">
         <strong>每一次挑战，都是一次进化。</strong>
-        <p>
-          本地 Agent v{runtimeStatus?.profileSchemaVersion ?? 4} SQLite 权威存储 · 8 轮双岗追问 · 每题 2 次免费提示 · 成长与试炼币双轨激励。
-        </p>
+        <p>8 轮双岗追问 · 每题 2 次免费提示 · 本机 SQLite v{runtimeStatus?.profileSchemaVersion ?? 4} 离线存档</p>
         <div className="rpg-home-hud">
-          <span className="rpg-pill">{equippedTitleName} · Lv.{String(level).padStart(2, '0')}</span>
+          <span className="rpg-pill">
+            {equippedTitleName} · Lv.{String(level).padStart(2, '0')}
+          </span>
           <span className="rpg-pill gold">COINS {rpgMeta.coinsBalance}</span>
           {streakDays > 0 && <span className="rpg-pill">连胜 {streakDays} 天</span>}
         </div>
@@ -115,7 +115,7 @@ export function HomePanel({
           </button>
         ))}
       </div>
-      <div className="menu-note">SELECT YOUR DESTINY / ↑↓ 选择项目 · ENTER 进入 · ESC 返回主菜单</div>
+      <div className="menu-note">SELECT YOUR DESTINY</div>
     </section>
   );
 }

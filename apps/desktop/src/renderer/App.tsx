@@ -38,6 +38,7 @@ export function App() {
 
   const [view, setView] = useState<ViewId>('home');
   const [wiping, setWiping] = useState(false);
+  const [sysMenuOpen, setSysMenuOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [activeReportId, setActiveReportId] = useState<string | null>(null);
   const [tasksRoleId, setTasksRoleId] = useState<RoleId>('java-backend');
@@ -51,6 +52,7 @@ export function App() {
   const [toastOpen, setToastOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sysMenuRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<ViewId>(view);
   const toastTimerRef = useRef<number | undefined>(undefined);
   viewRef.current = view;
@@ -59,7 +61,7 @@ export function App() {
     setToastMsg(message);
     setToastOpen(true);
     if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastOpen(false), 3400);
+    toastTimerRef.current = window.setTimeout(() => setToastOpen(false), 3200);
   }, []);
 
   const syncAllRpgEvidence = useCallback(
@@ -144,7 +146,6 @@ export function App() {
   const webLevel = learningSnapshot['web-frontend']?.available ? learningSnapshot['web-frontend'].xp.level : 1;
   const displayLevel = Math.max(javaLevel, webLevel);
 
-  // Detect newly unlocked achievements outside DEMO mode
   useEffect(() => {
     if (demoMode) return;
     const newlyUnlocked = achievements.filter((a) => a.unlocked && !rpgMeta.seenAchievements.includes(a.id));
@@ -166,6 +167,7 @@ export function App() {
   }, []);
 
   const navigate = useCallback((next: ViewId) => {
+    setSysMenuOpen(false);
     if (next === viewRef.current) return;
     sfx.wipe();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -180,6 +182,10 @@ export function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (sysMenuOpen) {
+        setSysMenuOpen(false);
+        return;
+      }
       if (drawer) {
         setDrawer(null);
         return;
@@ -190,7 +196,18 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drawer, navigate]);
+  }, [drawer, navigate, sysMenuOpen]);
+
+  useEffect(() => {
+    if (!sysMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (sysMenuRef.current && !sysMenuRef.current.contains(event.target as Node)) {
+        setSysMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [sysMenuOpen]);
 
   const handleToggleSfx = async () => {
     const nextVal = !rpgMeta.sfxEnabled;
@@ -205,7 +222,7 @@ export function App() {
     const nextVal = !rpgMeta.auditMode;
     const res = await activeBridge.updateRpgPrefs({ auditMode: nextVal });
     if (res.ok) setRpgMeta(res.data);
-    toast(nextVal ? '已开启「审计透视」：显示 operationId / UTF-16 坐标与契约状态' : '已切回简洁游戏化文案视图');
+    toast(nextVal ? '已开启「审计透视」：展开契约状态、UTF-16 坐标与边界细节' : '已切换回简洁视图');
   };
 
   const handleToggleDemo = () => {
@@ -213,19 +230,38 @@ export function App() {
     setActiveSessionId(null);
     setActiveReportId(null);
     setDemoMode(nextDemo);
+    setSysMenuOpen(false);
     sfx.confirm();
     toast(
       nextDemo
-        ? '已进入「只读模拟演示视角 (DEMO)」：不会写入真实 SQLite，可一键预览全部满血图鉴与雷达。'
-        : '已退出演示视角，恢复本地真实账号档案。',
+        ? '已进入只读 DEMO 演示视角（不写入本地 SQLite）'
+        : '已退出演示视角，恢复本地真实档案。',
     );
   };
 
+  const statusLabel = demoMode
+    ? 'DEMO 只读'
+    : !isElectron
+      ? '浏览器预览'
+      : runtimeStatus?.connected
+        ? `Agent v${runtimeStatus.profileSchemaVersion}`
+        : '初始化中';
+
+  const statusTitle = demoMode
+    ? '模拟演示数据 (DEMO) · 只读隔离 · 非真实成绩 · 草案题库'
+    : !isElectron
+      ? '浏览器视觉预览模式 · 未连接 Electron 与本地 SQLite'
+      : runtimeStatus?.connected
+        ? `LOCAL AGENT v${runtimeStatus.profileSchemaVersion} · ${runtimeStatus.accountKey} (${runtimeStatus.sidecarMode}) · not_published · 0 reviewed`
+        : 'LOCAL AGENT 初始化中';
+
+  const isHome = view === 'home';
+
   return (
-    <div className="viewport">
+    <div className={`viewport${isHome ? '' : ' is-subpage'}`}>
       <canvas id="ocean" ref={canvasRef} aria-hidden="true" />
       <div className="bg-glow" />
-      <div className="code-stream-deco" aria-hidden="true">
+      <div className={`code-stream-deco${isHome ? '' : ' is-hidden'}`} aria-hidden="true">
         <span className="pyline">
           <b className="kw">async def</b> <b className="fn">interview</b>(role): <b className="kw">return await</b> agent.ask(role)
         </span>
@@ -260,39 +296,85 @@ export function App() {
       </div>
 
       <div className="top-utility">
-        <div className="tiny-meta">
-          {demoMode ? (
-            <span className="status-chip warn">模拟演示数据 (DEMO) · 只读隔离 · 非真实成绩</span>
-          ) : !isElectron ? (
-            <span className="status-chip warn">浏览器视觉预览模式 · 未连接 Electron 与本地 SQLite</span>
-          ) : runtimeStatus?.connected ? (
-            <span className="status-chip live">
-              LOCAL AGENT v{runtimeStatus.profileSchemaVersion} · {runtimeStatus.accountKey} ({runtimeStatus.sidecarMode})
-            </span>
-          ) : (
-            <span className="status-chip warn">LOCAL AGENT 初始化中...</span>
+        <span className="status-dot-pill" title={statusTitle}>
+          <span className={`dot${runtimeStatus?.connected && !demoMode ? ' live' : ' warn'}`} />
+          {statusLabel}
+          {rpgMeta.auditMode && ' · 审计'}
+        </span>
+        <button type="button" className={`util-btn${demoMode ? ' active' : ''}`} onClick={handleToggleDemo}>
+          {demoMode ? '退出 DEMO' : 'DEMO 演示'}
+        </button>
+        <div className="sys-menu-wrap" ref={sysMenuRef}>
+          <button
+            type="button"
+            className={`util-btn${sysMenuOpen ? ' active' : ''}`}
+            aria-expanded={sysMenuOpen}
+            onClick={() => setSysMenuOpen((v) => !v)}
+          >
+            系统 ▾
+          </button>
+          {sysMenuOpen && (
+            <div className="sys-menu" role="menu">
+              <button
+                type="button"
+                className="sys-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  void handleToggleAudit();
+                }}
+              >
+                <span>审计透视</span>
+                <small>{rpgMeta.auditMode ? '开' : '关'}</small>
+              </button>
+              <button
+                type="button"
+                className="sys-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  void handleToggleSfx();
+                }}
+              >
+                <span>交互音效</span>
+                <small>{rpgMeta.sfxEnabled ? '🔊 开' : '🔇 静音'}</small>
+              </button>
+              <div className="sys-menu-sep" />
+              <button
+                type="button"
+                className="sys-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setSysMenuOpen(false);
+                  setDrawer('account');
+                }}
+              >
+                <span>账号 / 内容包</span>
+              </button>
+              <button
+                type="button"
+                className="sys-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setSysMenuOpen(false);
+                  setDrawer('vault');
+                }}
+              >
+                <span>模型凭证 (DPAPI)</span>
+              </button>
+              <button
+                type="button"
+                className="sys-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setSysMenuOpen(false);
+                  setDrawer('diagnostics');
+                }}
+              >
+                <span>诊断日志</span>
+              </button>
+              <div className="sys-menu-sep" />
+              <div className="sys-menu-foot">not_published · 0 reviewed</div>
+            </div>
           )}
-          <span className="status-chip">{rpgMeta.auditMode ? 'not_published · 0 reviewed' : '未发布 · 草案题库'}</span>
-        </div>
-        <div className="util-buttons">
-          <button type="button" className={`util-btn${demoMode ? ' active' : ''}`} onClick={handleToggleDemo}>
-            {demoMode ? '退出 DEMO 视角' : 'DEMO 演示视角'}
-          </button>
-          <button type="button" className={`util-btn${rpgMeta.auditMode ? ' active' : ''}`} onClick={() => void handleToggleAudit()}>
-            {rpgMeta.auditMode ? '审计透视: 开' : '审计透视'}
-          </button>
-          <button type="button" className={`util-btn${rpgMeta.sfxEnabled ? '' : ' active'}`} onClick={() => void handleToggleSfx()}>
-            {rpgMeta.sfxEnabled ? '🔊 音效' : '🔇 静音'}
-          </button>
-          <button type="button" className="util-btn" onClick={() => setDrawer('account')}>
-            账号 / 内容包
-          </button>
-          <button type="button" className="util-btn" onClick={() => setDrawer('vault')}>
-            模型凭证 (DPAPI)
-          </button>
-          <button type="button" className="util-btn" onClick={() => setDrawer('diagnostics')}>
-            诊断日志
-          </button>
         </div>
       </div>
 
@@ -407,6 +489,7 @@ export function App() {
         rpgMeta={rpgMeta}
         userTier={userTier}
         streakDays={streakDays}
+        auditMode={rpgMeta.auditMode}
         onMetaUpdated={setRpgMeta}
         onToast={toast}
         onSessionStarted={(sid) => {
@@ -425,19 +508,21 @@ export function App() {
         onToast={toast}
       />
 
-      {view !== 'home' && (
+      {!isHome && (
         <div className="footer-actions">
           <button type="button" className="btn secondary sm" onClick={() => navigate('home')}>
-            ← 返回主菜单
+            ← 返回主菜单 <kbd>ESC</kbd>
           </button>
         </div>
       )}
 
       <div className="edition">THE DEEP BLUE / STDIO LOCAL HOST v4</div>
-      <div className="nav-help">
-        <kbd>↑</kbd>
-        <kbd>↓</kbd> 菜单　<kbd>ENTER</kbd> 选择　<kbd>ESC</kbd> 返回
-      </div>
+      {isHome && (
+        <div className="nav-help">
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> 菜单　<kbd>ENTER</kbd> 选择　<kbd>ESC</kbd> 返回
+        </div>
+      )}
 
       <Drawers
         kind={drawer}

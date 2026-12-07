@@ -30,18 +30,29 @@ export function TasksPanel({
   onToast: (msg: string) => void;
   onSessionStarted: (sessionId: string) => void;
 }) {
-  const [tab, setTab] = useState<'bounty' | 'shop'>('bounty');
+  const [tab, setTab] = useState<'bounty' | 'shop' | 'ledger'>('bounty');
   const [roleId, setRoleId] = useState<RoleId>(initialRoleId ?? 'java-backend');
   const [status, setStatus] = useState<LocalLearningStatusView | null>(null);
   const [candidates, setCandidates] = useState<LearningSourceCandidate[]>([]);
   const [selectedCandidateKey, setSelectedCandidateKey] = useState('');
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState('');
+  const [selectedRewardId, setSelectedRewardId] = useState<string>(REWARD_CATALOG[0]?.rewardId ?? '');
   const [retestPlan, setRetestPlan] = useState<LocalLearningRetestPlanView | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [stRes, candRes] = await Promise.all([bridge.getLearningStatus(roleId), bridge.listLearningCandidates(roleId)]);
-    if (stRes.ok) setStatus(stRes.data);
-    else onToast(`${stRes.code}: ${stRes.message}`);
+    if (stRes.ok) {
+      setStatus(stRes.data);
+      if (stRes.data.available && stRes.data.assignments[0]) {
+        const firstId = stRes.data.assignments[0].assignmentId;
+        setSelectedAssignmentId((prev) =>
+          stRes.data.available && stRes.data.assignments.some((a) => a.assignmentId === prev) ? prev : firstId,
+        );
+      }
+    } else {
+      onToast(`${stRes.code}: ${stRes.message}`);
+    }
     if (candRes.ok) {
       setCandidates(candRes.data);
       if (candRes.data[0] && !candRes.data.some((c) => `${c.sessionId}:${c.answerId}` === selectedCandidateKey)) {
@@ -62,7 +73,7 @@ export function TasksPanel({
   const handleCreateAssignment = async () => {
     const picked = candidates.find((c) => `${c.sessionId}:${c.answerId}` === selectedCandidateKey);
     if (!picked) {
-      onToast('需要先完成至少一题“无提示辅助”的正式作答，才能建立独立修炼基准。');
+      onToast('需要先完成至少一题无提示辅助的正式作答，才能建立独立修炼基准。');
       return;
     }
     setBusy(true);
@@ -84,6 +95,7 @@ export function TasksPanel({
         return;
       }
       sfx.confirm();
+      setSelectedAssignmentId(res.data.assignmentId);
       onToast(`已创建 ${picked.skillLabel} 悬赏修炼任务`);
       await load();
     } finally {
@@ -108,7 +120,7 @@ export function TasksPanel({
         return;
       }
       sfx.tick();
-      onToast(kind === 'self_reported_complete' ? '已记录自报完成（自报不等同于宿主核验通过）' : '已记录资源阅读');
+      onToast(kind === 'self_reported_complete' ? '已记录自报完成（等待宿主复测核验）' : '已记录资源阅读');
       await load();
     } finally {
       setBusy(false);
@@ -133,7 +145,7 @@ export function TasksPanel({
     if (busy) return;
     if (rpgMeta.coinsBalance < item.cost) {
       sfx.error();
-      onToast(`试炼币不足：需要 ${item.cost} Coins（当前 ${rpgMeta.coinsBalance}）；提示功能永久免费，不收金币。`);
+      onToast(`试炼币不足：需要 ${item.cost} Coins（提示功能永久免费，不收金币）。`);
       return;
     }
 
@@ -144,7 +156,6 @@ export function TasksPanel({
       const evId = `redeem-${orderId}`;
       const picked = candidates.find((c) => `${c.sessionId}:${c.answerId}` === selectedCandidateKey) ?? candidates[0];
 
-      // Two-phase real fulfillment: create real assignment OR real session FIRST before deducting Coins.
       if (item.kind === 'assignment' && picked) {
         const assignRes = await bridge.createLearningAssignment({
           operationId: `bounty-${orderId}`,
@@ -180,7 +191,8 @@ export function TasksPanel({
         }
         sfx.coin();
         onMetaUpdated(red.data.meta);
-        onToast(`已兑换「${item.title}」并生成真实修炼任务 (${picked.skillLabel})！`);
+        onToast(`已兑换「${item.title}」并生成修炼任务 (${picked.skillLabel})！`);
+        setSelectedAssignmentId(assignRes.data.assignmentId);
         setTab('bounty');
         await load();
         return;
@@ -197,7 +209,7 @@ export function TasksPanel({
       });
       if (!createRes.ok) {
         sfx.error();
-        onToast(`${createRes.code}: ${createRes.message}（本次未扣除试炼币）`);
+        onToast(`${createRes.code}: ${createRes.message}（未扣除试炼币）`);
         return;
       }
       const wait = await bridge.waitForJob(createRes.data.jobId);
@@ -232,197 +244,283 @@ export function TasksPanel({
       }
       sfx.coin();
       onMetaUpdated(red.data.meta);
-      onToast(`已兑换「${item.title}」并立即开启专项训练局！`);
+      onToast(`已兑换「${item.title}」并开启专项训练！`);
       onSessionStarted(createRes.data.sessionId);
     } finally {
       setBusy(false);
     }
   };
 
+  const assignments = status?.available ? status.assignments : [];
+  const activeAssignment = assignments.find((a) => a.assignmentId === selectedAssignmentId) ?? assignments[0] ?? null;
+  const activeReward = REWARD_CATALOG.find((r) => r.rewardId === selectedRewardId) ?? REWARD_CATALOG[0] ?? null;
+
   return (
     <section className={`panel${active ? ' active' : ''}`} id="tasks">
       <div className="page-head">
-        <div className="over">TRAINING BOARD & COIN SHOP / LOCAL LEARNING v1</div>
-        <h1>修炼任务与商店</h1>
-        <div className="sub">
-          基于本机 v4 持久化修炼计划与防重复异题复测；试炼币仅用于兑换额外专项训练（提示永久免费、基础功能绝不加锁）
+        <div className="page-head-left">
+          <span className="page-num">05</span>
+          <h1>修炼任务</h1>
+          <span
+            className="rpg-pill gold"
+            title="单机本地试炼币，未接中央账本；每日获取上限 150，提示功能永久免费"
+          >
+            {rpgMeta.coinsBalance} Coins
+          </span>
+        </div>
+        <div className="page-head-right">
+          <div className="seg-rail" role="tablist" aria-label="切换修炼任务岗位">
+            <button type="button" className={`seg-btn${roleId === 'java-backend' ? ' active' : ''}`} onClick={() => setRoleId('java-backend')}>
+              Java 后端
+            </button>
+            <button type="button" className={`seg-btn${roleId === 'web-frontend' ? ' active' : ''}`} onClick={() => setRoleId('web-frontend')}>
+              Web 前端
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="detail">
-        <div className="scroll-box">
-          <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className={`btn sm${tab === 'bounty' ? '' : ' secondary'}`} onClick={() => setTab('bounty')}>
-              悬赏修炼板 / BOUNTY
-            </button>
-            <button type="button" className={`btn sm${tab === 'shop' ? '' : ' secondary'}`} onClick={() => setTab('shop')}>
-              试炼币兑换 & 流水 / SHOP
-            </button>
-            <button
-              type="button"
-              className={`util-btn${roleId === 'java-backend' ? ' active' : ''}`}
-              onClick={() => setRoleId('java-backend')}
-            >
-              Java 后端
-            </button>
-            <button
-              type="button"
-              className={`util-btn${roleId === 'web-frontend' ? ' active' : ''}`}
-              onClick={() => setRoleId('web-frontend')}
-            >
-              Web 前端
-            </button>
-            <span className="rpg-pill gold" style={{ marginLeft: 'auto' }}>
-              单机本地试炼币：{rpgMeta.coinsBalance} Coins（未接中央账本）
-            </span>
+      <div className="detail" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        {auditMode && (
+          <div className="audit-strip">
+            本地 SQLite v4 防重复异题复测计划 · 试炼币单机账本按 eventId 幂等去重 · 未接中央财务系统
           </div>
+        )}
 
+        <div className="tab-rail" style={{ flexShrink: 0 }}>
+          <div className="tab-links">
+            <button type="button" className={`tab-link${tab === 'bounty' ? ' active' : ''}`} onClick={() => setTab('bounty')}>
+              悬赏修炼板
+            </button>
+            <button type="button" className={`tab-link${tab === 'shop' ? ' active' : ''}`} onClick={() => setTab('shop')}>
+              试炼币商店
+            </button>
+            <button type="button" className={`tab-link${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
+              收支流水
+            </button>
+          </div>
           {tab === 'bounty' && (
-            <>
-              <div className="glass">
-                <div className="micro">CREATE BOUNTY / 从无辅助正式回答建立修炼任务</div>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <select
-                    style={{ flex: 1, minWidth: 260, padding: '8px 10px', background: '#031325', color: '#ebfbff', border: '1px solid #69fff055' }}
-                    value={selectedCandidateKey}
-                    onChange={(e) => setSelectedCandidateKey(e.target.value)}
-                  >
-                    {candidates.length === 0 ? (
-                      <option value="">暂无可用无辅助已评分回答（提示辅助作答已被隔离）</option>
-                    ) : (
-                      candidates.map((c) => (
-                        <option key={`${c.sessionId}:${c.answerId}`} value={`${c.sessionId}:${c.answerId}`}>
-                          {c.skillLabel} · {c.questionId} · 得分{' '}
-                          {c.normalizedScore !== null ? `${Math.round(c.normalizedScore * 100)}%` : 'null'} ({c.sessionId.slice(0, 10)})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <button type="button" className="btn sm" disabled={busy || candidates.length === 0} onClick={() => void handleCreateAssignment()}>
-                    接取修炼悬赏 ↗
-                  </button>
-                </div>
-              </div>
-
-              {status && !status.available ? (
-                <div className="glass">
-                  <div className="micro">STORAGE UNAVAILABLE</div>
-                  <p className="tip">学习存储当前不可用：{status.reason}</p>
-                </div>
-              ) : (
-                <div className="mission-list">
-                  {(status?.assignments ?? []).length === 0 ? (
-                    <div className="glass">当前岗位暂无修炼任务。完成面试并选择上方无辅助回答后即可创建，或切换至「DEMO 演示视角」。</div>
-                  ) : (
-                    (status?.assignments ?? []).map((a) => (
-                      <div key={a.assignmentId} className="mission">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                          <strong>{a.skillId}</strong>
-                          <span className="status-chip">{a.summary.status}</span>
-                        </div>
-                        <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
-                          <span className="rpg-pill">1.接取</span>
-                          <span className={`rpg-pill${a.summary.status !== 'not_started' ? ' gold' : ''}`}>2.练习自报</span>
-                          <span className={`rpg-pill${a.summary.verifiedCompleteAt ? ' gold' : ''}`}>3.宿主核验</span>
-                        </div>
-                        {auditMode && (
-                          <p className="tip" style={{ fontSize: 11 }}>
-                            会话 {a.sourceSessionId.slice(0, 12)} · v{a.version} · mode={a.dataMode}
-                          </p>
-                        )}
-                        <p className="tip" style={{ fontSize: 12 }}>
-                          核验练习：{a.summary.verifiedExerciseIds.length} / {a.summary.requiredExercises}
-                          {a.summary.verifiedCompleteAt ? ' · 已完成宿主核验' : ' · 自报完成不等同于宿主核验'}
-                        </p>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                          <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void handleRecordEvent(a, 'resource_clicked')}>
-                            标记已阅读
-                          </button>
-                          <button type="button" className="btn sm" disabled={busy} onClick={() => void handleRecordEvent(a, 'self_reported_complete')}>
-                            自报完成练习
-                          </button>
-                          <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void handlePlanRetest(a)}>
-                            预览复测异题
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {retestPlan && (
-                <div className="glass" style={{ marginTop: 14 }}>
-                  <div className="micro">RETEST PLAN / 异题复测预检查（防重复原题 / 含未评分排除）</div>
-                  <div className="tip">
-                    {retestPlan.status === 'ready'
-                      ? `复测就绪（candidateAvailable=${String(retestPlan.candidateAvailable)}）：目标技能 ${retestPlan.targetSkillId}（目标难度 ${retestPlan.targetDifficulty}），已自动排除原会话全部作答/未评分题。`
-                      : retestPlan.status === 'blocked'
-                        ? `复测被门控拦截：${(retestPlan.reasons ?? []).join(', ') || 'BLOCKED'}`
-                        : `无可用未见新题：${retestPlan.reason ?? 'no_matching_unseen_question'}`}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {tab === 'shop' && (
-            <>
-              <div className="glass">
-                <div className="micro">REWARD SHOP / 试炼币兑换真实专项训练（非空弹窗 · 提示永久免费）</div>
-                <div className="chapter-grid">
-                  {REWARD_CATALOG.map((item) => (
-                    <div key={item.rewardId} className="chapter-card">
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span className="rpg-pill">{item.badge}</span>
-                          <span className="rpg-pill gold">{item.cost} Coins</span>
-                        </div>
-                        <strong style={{ display: 'block', marginTop: 6, color: '#fff' }}>{item.title}</strong>
-                        <div className="tip" style={{ fontSize: 12, margin: '4px 0' }}>
-                          {item.subtitle}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        disabled={busy || rpgMeta.coinsBalance < item.cost}
-                        onClick={() => void handleRedeem(item)}
-                      >
-                        {rpgMeta.coinsBalance < item.cost ? `还差 ${item.cost - rpgMeta.coinsBalance} Coins` : '确认兑换并真实创建 ↗'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="glass">
-                <div className="micro">COIN LEDGER & ORDERS / 单机试炼币幂等流水（每日获取上限 150 · 按 eventId 去重）</div>
-                {rpgMeta.coinLedger.length === 0 ? (
-                  <p className="tip">暂无试炼币流水。完成有效模拟面试结算战报后，系统将按每日限额自动发放试炼币。</p>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, maxWidth: 520, justifyContent: 'flex-end', paddingBottom: 6 }}>
+              <select
+                className="underline-select"
+                style={{ flex: 1, fontSize: 13, padding: '5px 4px' }}
+                value={selectedCandidateKey}
+                onChange={(e) => setSelectedCandidateKey(e.target.value)}
+              >
+                {candidates.length === 0 ? (
+                  <option value="">暂无可用无辅助已评分回答</option>
                 ) : (
-                  [...rpgMeta.coinLedger]
-                    .reverse()
-                    .slice(0, 12)
-                    .map((tx) => (
-                      <div key={tx.id} className="listline" style={{ padding: '8px 12px', cursor: 'default' }}>
-                        <div>
-                          <strong>{tx.reason}</strong>
-                          <div style={{ fontSize: 11, color: '#a8e4fb' }}>
-                            {new Date(tx.timestamp).toLocaleString('zh-CN')} · {tx.dayKey}
-                            {auditMode ? ` · eventId=${tx.eventId}` : ''}
-                          </div>
-                        </div>
-                        <span className={`rpg-pill${tx.delta > 0 ? ' gold' : ' warn'}`}>
-                          {tx.delta > 0 ? `+${tx.delta}` : tx.delta} Coins
-                        </span>
-                      </div>
-                    ))
+                  candidates.map((c) => (
+                    <option key={`${c.sessionId}:${c.answerId}`} value={`${c.sessionId}:${c.answerId}`}>
+                      {c.skillLabel} · {c.normalizedScore !== null ? `${Math.round(c.normalizedScore * 100)}%` : 'null'} · {c.questionId}
+                    </option>
+                  ))
                 )}
-              </div>
-            </>
+              </select>
+              <button type="button" className="btn sm" disabled={busy || candidates.length === 0} onClick={() => void handleCreateAssignment()}>
+                接取悬赏 ↗
+              </button>
+            </div>
           )}
         </div>
+
+        {tab === 'bounty' && (
+          <div style={{ flex: 1, minHeight: 0 }}>
+            {status && !status.available ? (
+              <div className="quote-rule">学习存储当前不可用：{status.reason}</div>
+            ) : (
+              <div className="split-pane">
+                <div className="split-list">
+                  <div className="split-list-scroll" style={{ marginTop: 0 }}>
+                    {assignments.length === 0 ? (
+                      <div className="body-copy" style={{ color: '#a9d8f2', padding: 10 }}>
+                        当前岗位暂无悬赏任务。在上方选择无辅助已评分作答即可接取修炼任务，或切至「DEMO 演示」。
+                      </div>
+                    ) : (
+                      assignments.map((a) => {
+                        const selected = activeAssignment?.assignmentId === a.assignmentId;
+                        return (
+                          <button
+                            key={a.assignmentId}
+                            type="button"
+                            className={`split-row${selected ? ' active' : ''}`}
+                            onClick={() => {
+                              setSelectedAssignmentId(a.assignmentId);
+                              setRetestPlan(null);
+                            }}
+                          >
+                            <div>
+                              <div className="split-row-title">{a.skillId}</div>
+                              <div className="sub-meta" style={{ marginTop: 4 }}>
+                                核验进度 {a.summary.verifiedExerciseIds.length} / {a.summary.requiredExercises}
+                              </div>
+                            </div>
+                            <span className="rpg-pill">{a.summary.status}</span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="split-detail">
+                  {!activeAssignment ? (
+                    <div className="tip">从左侧选择任意一条修炼悬赏查看三步推进与异题复测预检查。</div>
+                  ) : (
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+                        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: '#ffffff' }}>{activeAssignment.skillId}</h2>
+                        <span className="rpg-pill">{activeAssignment.summary.status}</span>
+                      </div>
+
+                      <div className="step-tracker">
+                        <span className="step-node on">
+                          <span className="step-dot" /> 1. 接取任务
+                        </span>
+                        <span className="step-line" />
+                        <span className={`step-node${activeAssignment.summary.status !== 'not_started' ? ' on' : ''}`}>
+                          <span className="step-dot" /> 2. 自报完成
+                        </span>
+                        <span className="step-line" />
+                        <span className={`step-node${activeAssignment.summary.verifiedCompleteAt ? ' on' : ''}`}>
+                          <span className="step-dot" /> 3. 宿主核验
+                        </span>
+                      </div>
+
+                      <div className="body-copy" style={{ marginBottom: 14 }}>
+                        核验练习：{activeAssignment.summary.verifiedExerciseIds.length} / {activeAssignment.summary.requiredExercises}
+                        {activeAssignment.summary.verifiedCompleteAt
+                          ? ' · 已完成宿主异题复测核验'
+                          : ' · 仅自报完成不直接记作宿主核验通过，需异题复测确认'}
+                      </div>
+
+                      {auditMode && (
+                        <div className="sub-meta" style={{ marginBottom: 14, fontFamily: 'Consolas, monospace' }}>
+                          session={activeAssignment.sourceSessionId} · version={activeAssignment.version} · mode={activeAssignment.dataMode}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
+                        <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void handleRecordEvent(activeAssignment, 'resource_clicked')}>
+                          标记已阅读
+                        </button>
+                        <button type="button" className="btn sm" disabled={busy} onClick={() => void handleRecordEvent(activeAssignment, 'self_reported_complete')}>
+                          自报完成练习
+                        </button>
+                        <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void handlePlanRetest(activeAssignment)}>
+                          预览复测异题
+                        </button>
+                      </div>
+
+                      {retestPlan && (
+                        <div className="quote-rule">
+                          <strong>异题复测预检查</strong>
+                          <div style={{ marginTop: 4 }}>
+                            {retestPlan.status === 'ready'
+                              ? `复测就绪（candidateAvailable=${String(retestPlan.candidateAvailable)}）：目标技能 ${retestPlan.targetSkillId}（目标难度 ${retestPlan.targetDifficulty}），已自动排除原场全部已作答与弃评题目。`
+                              : retestPlan.status === 'blocked'
+                                ? `复测门控拦截：${(retestPlan.reasons ?? []).join(', ') || 'BLOCKED'}`
+                                : `暂无未见新题：${retestPlan.reason ?? 'no_matching_unseen_question'}`}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'shop' && (
+          <div className="split-pane" style={{ flex: 1, minHeight: 0 }}>
+            <div className="split-list">
+              <div className="split-list-scroll" style={{ marginTop: 0 }}>
+                {REWARD_CATALOG.map((item) => {
+                  const selected = activeReward?.rewardId === item.rewardId;
+                  return (
+                    <button
+                      key={item.rewardId}
+                      type="button"
+                      className={`split-row${selected ? ' active' : ''}`}
+                      onClick={() => setSelectedRewardId(item.rewardId)}
+                    >
+                      <div>
+                        <div className="split-row-title">{item.title}</div>
+                        <div className="sub-meta" style={{ marginTop: 4 }}>
+                          {item.badge}
+                        </div>
+                      </div>
+                      <span className="rpg-pill gold">{item.cost}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="split-detail">
+              {activeReward && (
+                <div>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>
+                    <span className="rpg-pill">{activeReward.badge}</span>
+                    <span className="rpg-pill gold">{activeReward.cost} Coins</span>
+                  </div>
+                  <h2 style={{ margin: '0 0 12px', fontSize: 24, fontWeight: 900, color: '#ffffff' }}>{activeReward.title}</h2>
+                  <p className="body-copy" style={{ color: '#cbeeff', marginBottom: 18 }}>
+                    {activeReward.subtitle}
+                  </p>
+                  <div className="sub-meta" style={{ marginBottom: 18 }}>
+                    当前余额 {rpgMeta.coinsBalance} Coins · 先创建真实{activeReward.kind === 'assignment' ? '修炼任务' : '专项训练场次'}成功后再扣币，失败不扣币。
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy || rpgMeta.coinsBalance < activeReward.cost}
+                    onClick={() => void handleRedeem(activeReward)}
+                  >
+                    {rpgMeta.coinsBalance < activeReward.cost
+                      ? `还差 ${activeReward.cost - rpgMeta.coinsBalance} Coins`
+                      : `确认兑换 (${activeReward.cost} Coins) ↗`}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'ledger' && (
+          <div className="scroll-box" style={{ flex: 1 }}>
+            {rpgMeta.coinLedger.length === 0 ? (
+              <div className="quote-rule">暂无试炼币流水。完成有效模拟面试结算战报后，系统将按每日 150 上限自动发放。</div>
+            ) : (
+              <div className="ruled-table">
+                <div className="ruled-head" style={{ gridTemplateColumns: auditMode ? '160px 1fr 220px 120px' : '180px 1fr 120px' }}>
+                  <span>时间</span>
+                  <span>流水说明</span>
+                  {auditMode && <span>幂等事件 ID</span>}
+                  <span style={{ textAlign: 'right' }}>Coins 变动</span>
+                </div>
+                {[...rpgMeta.coinLedger]
+                  .reverse()
+                  .slice(0, 20)
+                  .map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="ruled-row"
+                      style={{ gridTemplateColumns: auditMode ? '160px 1fr 220px 120px' : '180px 1fr 120px' }}
+                    >
+                      <span className="sub-meta">{new Date(tx.timestamp).toLocaleString('zh-CN')}</span>
+                      <strong style={{ color: '#ffffff' }}>{tx.reason}</strong>
+                      {auditMode && <span className="sub-meta" style={{ fontFamily: 'Consolas, monospace' }}>{tx.eventId}</span>}
+                      <span style={{ textAlign: 'right', fontWeight: 800, color: tx.delta > 0 ? '#ffe8a3' : '#ffd3de' }}>
+                        {tx.delta > 0 ? `+${tx.delta}` : tx.delta}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

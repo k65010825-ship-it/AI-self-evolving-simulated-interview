@@ -28,6 +28,7 @@ export function CodexPanel({
   const [keyword, setKeyword] = useState('');
   const [loading, setLoading] = useState(false);
   const [entries, setEntries] = useState<CodexEntry[]>([]);
+  const [selectedKey, setSelectedKey] = useState('');
 
   const loadCodex = useCallback(async () => {
     setLoading(true);
@@ -86,131 +87,165 @@ export function CodexPanel({
   const abstainedCount = entries.filter((e) => e.answer.status === 'abstained').length;
   const uniqueQuestions = new Set(entries.map((e) => e.answer.questionId)).size;
 
+  const activeEntry =
+    filtered.find((e) => `${e.sessionId}:${e.answer.answerId}` === selectedKey) ?? filtered[0] ?? null;
+
+  const formatScore = (a: LocalAnswerView) =>
+    a.status === 'abstained'
+      ? '弃评 (null)'
+      : a.status === 'needs_clarification'
+        ? '待澄清'
+        : a.normalizedScore !== null
+          ? `${Math.round(a.normalizedScore * 100)}%`
+          : '未评分';
+
   return (
     <section className={`panel${active ? ' active' : ''}`} id="codex">
       <div className="page-head">
-        <div className="over">QUESTION CODEX / WEAKNESS ARCHIVE</div>
-        <h1>错题图鉴</h1>
-        <div className="sub">按真实已作答记录自动收录（区分“低分薄弱”“诚实弃评 null”“提示辅助隔离”与“高光掌握”）</div>
+        <div className="page-head-left">
+          <span className="page-num">07</span>
+          <h1>错题图鉴</h1>
+        </div>
+        <div className="page-head-right">
+          <span className="sub-meta" style={{ fontSize: 13 }}>
+            收录 <strong style={{ color: '#fff' }}>{uniqueQuestions}</strong> 题 · 待突破{' '}
+            <strong style={{ color: '#ffe8a3' }}>{weakCount}</strong> · 诚实弃评{' '}
+            <strong style={{ color: '#ffd3de' }}>{abstainedCount}</strong>
+          </span>
+          <div className="seg-rail">
+            {(['all', 'java-backend', 'web-frontend'] as const).map((r) => (
+              <button key={r} type="button" className={`seg-btn${roleFilter === r ? ' active' : ''}`} onClick={() => setRoleFilter(r)}>
+                {r === 'all' ? '全部' : r === 'java-backend' ? 'Java' : 'Web'}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="detail">
-        <div className="scroll-box">
-          <div className="stat-row">
-            <div className="stat">
-              <strong>{uniqueQuestions}</strong>
-              <p>图鉴已收录独立题目（来自近 20 场历史记录）</p>
+        <div className="split-pane">
+          <div className="split-list">
+            <div className="seg-rail" style={{ marginBottom: 10 }}>
+              {(
+                [
+                  ['all', '全部'],
+                  ['weak', '薄弱'],
+                  ['abstained', '弃评'],
+                  ['assisted', '提示'],
+                  ['mastered', '掌握'],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} type="button" className={`seg-btn${tagFilter === k ? ' active' : ''}`} onClick={() => setTagFilter(k)}>
+                  {label}
+                </button>
+              ))}
             </div>
-            <div className="stat">
-              <strong>{weakCount}</strong>
-              <p>独立待突破薄弱作答（得分 &lt; 65%）</p>
-            </div>
-            <div className="stat">
-              <strong>{abstainedCount}</strong>
-              <p>诚实弃评记录（已记 null 护住可信度）</p>
-            </div>
-          </div>
-
-          <div className="glass" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            {(['all', 'java-backend', 'web-frontend'] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={`btn sm${roleFilter === r ? '' : ' secondary'}`}
-                onClick={() => setRoleFilter(r)}
-              >
-                {r === 'all' ? '全部岗位' : r === 'java-backend' ? 'Java 后端' : 'Web 前端'}
-              </button>
-            ))}
-            {(
-              [
-                ['all', '全部条目'],
-                ['weak', '薄弱错题'],
-                ['abstained', '诚实弃评'],
-                ['assisted', '提示辅助'],
-                ['mastered', '高光掌握'],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                className={`util-btn${tagFilter === k ? ' active' : ''}`}
-                onClick={() => setTagFilter(k)}
-              >
-                {label}
-              </button>
-            ))}
             <input
+              className="underline-input"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="搜索题目关键字或题号..."
-              style={{
-                flex: 1,
-                minWidth: 180,
-                padding: '5px 9px',
-                background: 'rgba(3, 18, 42, 0.85)',
-                border: '1px solid rgba(105, 255, 240, 0.4)',
-                color: '#e8fbff',
-                fontSize: 12,
-              }}
             />
+
+            <div className="split-list-scroll">
+              {loading ? (
+                <div className="body-copy" style={{ padding: 12 }}>
+                  正在扫描历史作答图鉴...
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="body-copy" style={{ color: '#a9d8f2', padding: 12 }}>
+                  当前筛选条件下暂无收录条目。完成面试或开启「DEMO 演示」可预览完整图鉴。
+                </div>
+              ) : (
+                filtered.map((entry) => {
+                  const key = `${entry.sessionId}:${entry.answer.answerId}`;
+                  const selected = activeEntry && `${activeEntry.sessionId}:${activeEntry.answer.answerId}` === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`split-row${selected ? ' active' : ''}`}
+                      onClick={() => setSelectedKey(key)}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div className="split-row-title">{entry.answer.questionText}</div>
+                        <div className="sub-meta" style={{ marginTop: 4 }}>
+                          {entry.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'}
+                          {entry.answer.assistance ? ' · 提示辅助' : ''}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 800,
+                          color: entry.answer.status === 'abstained' ? '#ffd3de' : '#8ef4ff',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {formatScore(entry.answer)}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
 
-          {loading ? (
-            <div className="glass">正在扫描本机 SQLite 历史作答图鉴...</div>
-          ) : filtered.length === 0 ? (
-            <div className="glass">
-              <div className="micro">EMPTY CODEX</div>
-              <p className="tip">当前筛选条件下暂无已收录题目。完成面试或开启右上角「DEMO 演示视角」即可预览完整错题图鉴。</p>
-            </div>
-          ) : (
-            filtered.map((entry) => {
-              const a = entry.answer;
-              const scoreLabel =
-                a.status === 'abstained'
-                  ? '诚实弃评 (null)'
-                  : a.status === 'needs_clarification'
-                    ? '待澄清'
-                    : a.normalizedScore !== null
-                      ? `${Math.round(a.normalizedScore * 100)}%`
-                      : '未评分';
-              return (
-                <div key={`${entry.sessionId}:${a.answerId}`} className="glass">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                    <strong style={{ color: '#fff', fontSize: 14 }}>{a.questionText}</strong>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span className="rpg-pill">{entry.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'}</span>
-                      {a.assistance && <span className="rpg-pill gold">战术提示·已隔离</span>}
-                      <span className={`rpg-pill${a.status === 'abstained' ? ' warn' : ''}`}>{scoreLabel}</span>
-                    </div>
-                  </div>
-                  {a.evidence.map((ev) => (
-                    <div key={ev.id} className="quote-box" style={{ marginTop: 8 }}>
-                      {auditMode && (
-                        <div style={{ fontSize: 11, color: '#79e7ff', marginBottom: 3 }}>
-                          {a.questionId} · UTF-16 [{ev.start}, {ev.end}] · {entry.sessionId}
-                        </div>
-                      )}
-                      <mark>{ev.excerpt}</mark>
-                    </div>
-                  ))}
-                  {a.improvements.length > 0 && (
-                    <div className="tip" style={{ fontSize: 12, marginTop: 6 }}>
-                      待补强点：{a.improvements.join('；')}
-                    </div>
-                  )}
-                  <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <span style={{ fontSize: 11, color: '#9edcf5' }}>
-                      记录时间：{new Date(entry.startedAt).toLocaleString('zh-CN')}
-                    </span>
-                    <button type="button" className="btn sm" onClick={() => onGoTrain(entry.roleId)}>
-                      去讨伐同类未见题 ↗
-                    </button>
-                  </div>
+          <div className="split-detail">
+            {!activeEntry ? (
+              <div className="tip">从左侧选择任意一条错题记录查看证据摘要与改进方向。</div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+                  <span className="rpg-pill">{activeEntry.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'}</span>
+                  <span className={`rpg-pill${activeEntry.answer.status === 'abstained' ? ' warn' : ''}`}>
+                    {formatScore(activeEntry.answer)}
+                  </span>
+                  {activeEntry.answer.assistance && <span className="rpg-pill gold">战术提示·已隔离</span>}
+                  <span className="sub-meta">{new Date(activeEntry.startedAt).toLocaleString('zh-CN')}</span>
                 </div>
-              );
-            })
-          )}
+
+                <h2 style={{ margin: '0 0 18px', fontSize: 20, fontWeight: 800, lineHeight: 1.45, color: '#ffffff' }}>
+                  {activeEntry.answer.questionText}
+                </h2>
+
+                {activeEntry.answer.evidence.length > 0 && (
+                  <div style={{ marginBottom: 18 }}>
+                    <div className="sec-title">
+                      <span>作答证据摘录</span>
+                    </div>
+                    {activeEntry.answer.evidence.map((ev) => (
+                      <div key={ev.id} className="quote-rule" style={{ marginBottom: 8 }}>
+                        {auditMode && (
+                          <div className="sub-meta" style={{ marginBottom: 4 }}>
+                            {activeEntry.answer.questionId} · UTF-16 [{ev.start}, {ev.end}] · {activeEntry.sessionId}
+                          </div>
+                        )}
+                        <mark>{ev.excerpt}</mark>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeEntry.answer.improvements.length > 0 && (
+                  <div style={{ marginBottom: 20 }}>
+                    <div className="sec-title">
+                      <span>待补强要点</span>
+                    </div>
+                    {activeEntry.answer.improvements.map((imp, idx) => (
+                      <div key={idx} className="body-copy" style={{ marginBottom: 6 }}>
+                        • {imp}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button type="button" className="btn" onClick={() => onGoTrain(activeEntry.roleId)}>
+                  去讨伐同类未见题 ↗
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>

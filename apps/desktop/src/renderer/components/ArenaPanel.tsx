@@ -14,6 +14,7 @@ export function ArenaPanel({
   rpgMeta,
   userTier,
   streakDays,
+  auditMode,
   onMetaUpdated,
   onToast,
   onSessionStarted,
@@ -23,6 +24,7 @@ export function ArenaPanel({
   rpgMeta: RpgMeta;
   userTier: RankTierInfo;
   streakDays: number;
+  auditMode: boolean;
   onMetaUpdated: (meta: RpgMeta) => void;
   onToast: (msg: string) => void;
   onSessionStarted: (sessionId: string) => void;
@@ -92,7 +94,7 @@ export function ArenaPanel({
     try {
       const parsed = JSON.parse(peerCardRaw.trim()) as Partial<RedactedChallengeCard>;
       if (parsed.schema !== 'abyss-challenge-card-v1' || !parsed.challengerNickname) {
-        onToast('格式不匹配：请粘贴从「面试战报 → 复制脱敏挑战卡」导出的 JSON。');
+        onToast('格式不匹配：请粘贴从「面试战报 → 复制挑战卡」导出的 JSON。');
         return;
       }
       setPeerCard(parsed as RedactedChallengeCard);
@@ -105,182 +107,187 @@ export function ArenaPanel({
   return (
     <section className={`panel${active ? ' active' : ''}`} id="arena">
       <div className="page-head">
-        <div className="over">COMPETITIVE ARENA / ASYNC 1V1 PROTOTYPE</div>
-        <h1>竞技场</h1>
-        <div className="sub">异步 1v1 对战方案、脱敏挑战卡本地对撞与校园/同岗位段位原型（RP 与 XP、Coins 严格三值独立）</div>
+        <div className="page-head-left">
+          <span className="page-num">08</span>
+          <h1>竞技场</h1>
+          <span
+            className="boundary-tag amber"
+            title="跨设备异步 1v1 联机结算与中央榜单需二期共享服务（暂未上线，绝不冒充已联网）。当前榜单含示例同学数据；零提示挑战局与脱敏挑战卡对撞可真实运行。"
+          >
+            PROTOTYPE
+          </span>
+        </div>
+        <div className="page-head-right">
+          <span className="rpg-pill" title="基于无提示独立表现推导，非正式校准排位">
+            {userTier.name} · RP {userTier.rp}
+          </span>
+        </div>
       </div>
 
       <div className="detail">
         <div className="scroll-box">
-          <div className="prototype-banner">
-            <strong>PROTOTYPE 边界声明：</strong> 跨设备异步 1v1 联机结算与中央榜单需二期共享服务（暂未上线，绝不冒充已联网）。下方「标准禁提示挑战局」与「脱敏战绩挑战卡对比」为可真实运行能力，榜单含示例同学数据。
-          </div>
+          {auditMode && (
+            <div className="audit-strip">
+              PROTOTYPE 边界：跨设备联机结算需二期中央服务（未上线）；排行榜含静态示例同行数据；仅无提示独立表现与宿主核验复测推导 RP。
+            </div>
+          )}
 
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className={`btn sm${tab === 'duel' ? '' : ' secondary'}`} onClick={() => setTab('duel')}>
-              异步 1v1 挑战
-            </button>
-            <button type="button" className={`btn sm${tab === 'board' ? '' : ' secondary'}`} onClick={() => setTab('board')}>
-              校园 / 岗位榜 [示例]
-            </button>
-            <button type="button" className={`btn sm${tab === 'tiers' ? '' : ' secondary'}`} onClick={() => setTab('tiers')}>
-              6 大段位阶梯
-            </button>
-            <span className="rpg-pill" style={{ marginLeft: 'auto' }}>
-              当前参考段位：{userTier.name}（RP {userTier.rp} · 非正式校准排位）
-            </span>
+          <div className="tab-rail">
+            <div className="tab-links">
+              <button type="button" className={`tab-link${tab === 'duel' ? ' active' : ''}`} onClick={() => setTab('duel')}>
+                异步 1v1
+              </button>
+              <button type="button" className={`tab-link${tab === 'board' ? ' active' : ''}`} onClick={() => setTab('board')}>
+                排行榜 [示例]
+              </button>
+              <button type="button" className={`tab-link${tab === 'tiers' ? ' active' : ''}`} onClick={() => setTab('tiers')}>
+                6 大段位
+              </button>
+            </div>
+            <div className="seg-rail">
+              <button type="button" className={`seg-btn${roleId === 'java-backend' ? ' active' : ''}`} onClick={() => setRoleId('java-backend')}>
+                Java 后端
+              </button>
+              <button type="button" className={`seg-btn${roleId === 'web-frontend' ? ' active' : ''}`} onClick={() => setRoleId('web-frontend')}>
+                Web 前端
+              </button>
+            </div>
           </div>
 
           {tab === 'duel' && (
-            <>
-              <div className="glass">
-                <div className="micro">REAL PLAYABLE / 标准禁提示竞技演练局</div>
-                <p className="tip">
-                  严格遵循“正式竞技禁止购买或使用提示”规则：本模式将在整场内<strong>真实禁用提示按钮</strong>，建议作答 3–5 题后生成战报，并导出<strong>不含原始回答文本</strong>的脱敏挑战卡与同学比较能力雷达。
-                </p>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-                  <button
-                    type="button"
-                    className={`btn sm${roleId === 'java-backend' ? '' : ' secondary'}`}
-                    onClick={() => setRoleId('java-backend')}
-                  >
-                    Java 后端赛道
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn sm${roleId === 'web-frontend' ? '' : ' secondary'}`}
-                    onClick={() => setRoleId('web-frontend')}
-                  >
-                    Web 前端赛道
-                  </button>
-                  <button type="button" className="btn" disabled={busy} onClick={() => void handleStartArenaStandard()}>
-                    {busy ? '正在准备标准挑战局...' : '发起零提示标准挑战局 ↗'}
-                  </button>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 36 }}>
+              <div>
+                <div className="sec-title">
+                  <span>零提示标准挑战局</span>
+                  <span className="rpg-pill">可真实启动</span>
                 </div>
+                <div className="body-copy" style={{ marginBottom: 14 }}>
+                  <div style={{ marginBottom: 8 }}>• 整场锁定禁用战术提示，确保与对手处于同一起跑线。</div>
+                  <div style={{ marginBottom: 8 }}>• 默认 5 题节奏（15 分钟），结束后自动结算战报。</div>
+                  <div>• 导出不含任何原始回答正文的「脱敏挑战卡」供好友对撞。</div>
+                </div>
+                <button type="button" className="btn" disabled={busy} onClick={() => void handleStartArenaStandard()}>
+                  {busy ? '正在准备标准挑战局...' : `发起 ${roleId === 'java-backend' ? 'Java' : 'Web'} 标准竞技局 ↗`}
+                </button>
               </div>
 
-              <div className="glass">
-                <div className="micro">OFFLINE 1V1 CARD COMPARE / 脱敏挑战卡对撞（零原话泄露）</div>
-                <p className="tip">在「02 面试战报」点击“复制脱敏挑战卡”发送给好友，把对方卡片粘贴到下方即可做六维掌握度对比：</p>
+              <div>
+                <div className="sec-title">
+                  <span>脱敏挑战卡对撞</span>
+                  <span className="sub-meta">零原话泄露</span>
+                </div>
                 <textarea
+                  className="underline-textarea"
                   value={peerCardRaw}
                   onChange={(e) => setPeerCardRaw(e.target.value)}
-                  placeholder='粘贴对手的 abyss-challenge-card-v1 JSON...'
-                  style={{
-                    width: '100%',
-                    minHeight: 74,
-                    padding: 8,
-                    background: 'rgba(3, 18, 42, 0.88)',
-                    border: '1px solid rgba(105, 255, 240, 0.38)',
-                    color: '#e6fbff',
-                    fontFamily: 'Consolas, monospace',
-                    fontSize: 12,
-                  }}
+                  placeholder='粘贴好友从「02 面试战报 → 复制挑战卡」导出的 JSON...'
+                  style={{ minHeight: 88, fontFamily: 'Consolas, monospace', fontSize: 13 }}
                 />
-                <div style={{ marginTop: 8 }}>
-                  <button type="button" className="btn sm" onClick={handleParsePeerCard}>
-                    解析并对比挑战卡
+                <div style={{ marginTop: 12 }}>
+                  <button type="button" className="btn secondary sm" onClick={handleParsePeerCard}>
+                    解析并对比能力雷达
                   </button>
                 </div>
                 {peerCard && (
-                  <div style={{ marginTop: 12 }}>
-                    <div className="rpg-pill gold">
-                      对手：{peerCard.challengerNickname} ({peerCard.schoolLabel}) · 评级 {peerCard.grade} · 独立均分{' '}
-                      {peerCard.avgIndependentPercent ?? '--'}% · 摘要 {peerCard.digest}
+                  <div style={{ marginTop: 16 }}>
+                    <div className="rpg-pill gold" style={{ marginBottom: 12 }}>
+                      对手：{peerCard.challengerNickname} ({peerCard.schoolLabel}) · 评级 {peerCard.grade} · 均分{' '}
+                      {peerCard.avgIndependentPercent ?? '--'}%
                     </div>
-                    <div style={{ marginTop: 8 }}>
-                      {peerCard.skills.map((s) => (
-                        <div key={s.skillId} className="skill-bar-row">
-                          <span>{s.label}</span>
-                          <div className="bar-track">
-                            <div className="bar-fill" style={{ width: `${s.masteryPercent ?? 0}%` }} />
-                          </div>
-                          <span>{s.masteryPercent === null ? '无独立分' : `${s.masteryPercent}%`}</span>
+                    {peerCard.skills.map((s) => (
+                      <div key={s.skillId} className="skill-bar-row">
+                        <span>{s.label}</span>
+                        <div className="bar-track">
+                          <div className="bar-fill" style={{ width: `${s.masteryPercent ?? 0}%` }} />
                         </div>
-                      ))}
-                    </div>
+                        <span style={{ textAlign: 'right' }}>{s.masteryPercent === null ? '无独立分' : `${s.masteryPercent}%`}</span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
-            </>
+            </div>
           )}
 
           {tab === 'board' && (
-            <div className="glass">
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+                <div className="seg-rail">
                   {(
                     [
-                      ['role', '同岗位赛季榜'],
-                      ['campus', '校园同专业榜'],
+                      ['role', '同岗位赛季'],
+                      ['campus', '校园同专业'],
                       ['friends', '好友榜'],
-                      ['weekly', '本周专题榜'],
+                      ['weekly', '本周专题'],
                     ] as const
                   ).map(([k, label]) => (
-                    <button key={k} type="button" className={`util-btn${boardKind === k ? ' active' : ''}`} onClick={() => setBoardKind(k)}>
+                    <button key={k} type="button" className={`seg-btn${boardKind === k ? ' active' : ''}`} onClick={() => setBoardKind(k)}>
                       {label}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className={`util-btn${roleId === 'java-backend' ? ' active' : ''}`}
-                    onClick={() => setRoleId('java-backend')}
-                  >
-                    Java
-                  </button>
-                  <button
-                    type="button"
-                    className={`util-btn${roleId === 'web-frontend' ? ' active' : ''}`}
-                    onClick={() => setRoleId('web-frontend')}
-                  >
-                    Web
-                  </button>
                 </div>
                 <button type="button" className="util-btn" onClick={() => void handleToggleOptOut()}>
-                  {rpgMeta.optOutPublicRank ? '隐私模式：已退出公开排名' : '公开排名中（点此退出）'}
+                  {rpgMeta.optOutPublicRank ? '隐私模式：已退出公开对比' : '当前公开展示 · 点此退出'}
                 </button>
               </div>
-              {leaderboard.map((row) => (
-                <div
-                  key={`${row.rank}-${row.nickname}`}
-                  className="listline"
-                  style={{
-                    cursor: 'default',
-                    borderLeftColor: row.isSelf ? '#ffe074' : '#7de9fc',
-                    background: row.isSelf ? 'rgba(20, 88, 152, 0.92)' : '#0a4596cc',
-                  }}
-                >
-                  <div>
-                    <strong>
-                      #{row.rank} · {row.nickname} {row.isSelf ? '★ 本机' : ''}
-                    </strong>
-                    <div style={{ fontSize: 12, color: '#bde9fc' }}>
-                      {row.schoolLabel} · 连胜 {row.streakDays} 天 · 段位 {row.tierName}
-                    </div>
-                  </div>
-                  <div className="rpg-pill gold">RP {row.rp}</div>
+
+              <div className="ruled-table">
+                <div className="ruled-head" style={{ gridTemplateColumns: '64px 1.2fr 1.2fr 90px 140px 90px' }}>
+                  <span>排名</span>
+                  <span>选手</span>
+                  <span>院校 / 赛道</span>
+                  <span>连胜</span>
+                  <span>段位</span>
+                  <span style={{ textAlign: 'right' }}>RP</span>
                 </div>
-              ))}
+                {leaderboard.map((row) => (
+                  <div
+                    key={`${row.rank}-${row.nickname}`}
+                    className={`ruled-row${row.isSelf ? ' self' : ''}`}
+                    style={{ gridTemplateColumns: '64px 1.2fr 1.2fr 90px 140px 90px' }}
+                  >
+                    <span style={{ fontStyle: 'italic', fontWeight: 900, fontSize: 18, color: row.rank <= 3 ? '#ffe8a3' : '#9eeeff' }}>
+                      #{row.rank}
+                    </span>
+                    <strong style={{ color: '#ffffff' }}>
+                      {row.nickname} {row.isSelf ? '★ 本机' : ''}
+                    </strong>
+                    <span className="sub-meta" style={{ fontSize: 13 }}>
+                      {row.schoolLabel}
+                    </span>
+                    <span>{row.streakDays} 天</span>
+                    <span>{row.tierName}</span>
+                    <span style={{ textAlign: 'right', fontWeight: 900, color: '#ffe8a3', fontFamily: 'Consolas, monospace' }}>
+                      {row.rp}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
           {tab === 'tiers' && (
-            <div className="glass">
-              <div className="micro">THREE-METRIC DECOUPLING / RP 与 XP、Coins 严格隔离</div>
-              <p className="tip">
-                仅由<strong>无提示辅助的独立掌握度、技能覆盖数与宿主核验复测数</strong>推导参考 RP；刷训练次数或囤积 Coins 绝不能拉高竞技段位。
+            <div>
+              <p className="body-copy" style={{ color: '#cbeeff', marginBottom: 18 }}>
+                参考 RP 仅由<strong>无提示辅助的独立掌握度、技能覆盖与宿主核验复测数</strong>推导；刷训练次数与试炼币余额绝不提升段位。
               </p>
-              <div className="chapter-grid" style={{ marginTop: 10 }}>
-                {RANK_TIERS.map((t) => {
+              <div className="tier-ladder">
+                {RANK_TIERS.map((t, idx) => {
                   const isCurrent = t.id === userTier.id;
                   return (
-                    <div key={t.id} className={`chapter-card${isCurrent ? ' boss' : ''}`}>
+                    <div
+                      key={t.id}
+                      className={`tier-step${isCurrent ? ' current' : ''}`}
+                      style={{ minHeight: `${112 + idx * 18}px` }}
+                    >
                       <div>
-                        <div className="micro">{isCurrent ? 'CURRENT TIER / 当前所处' : 'RANK TIER'}</div>
-                        <strong>{t.name}</strong>
+                        <div className="sub-meta" style={{ color: isCurrent ? '#ffe8a3' : '#89e8ff', fontWeight: 700 }}>
+                          {isCurrent ? '当前段位' : `TIER 0${idx + 1}`}
+                        </div>
+                        <strong style={{ display: 'block', marginTop: 6, fontSize: 16, color: '#ffffff' }}>{t.name}</strong>
                       </div>
-                      <div style={{ fontSize: 12, color: '#c8f2ff' }}>
-                        RP 区间：{t.maxRp !== null ? `${t.minRp} – ${t.maxRp}` : `${t.minRp}+`}
+                      <div className="sub-meta" style={{ fontFamily: 'Consolas, monospace', color: '#e6f8ff' }}>
+                        {t.maxRp !== null ? `${t.minRp}–${t.maxRp}` : `${t.minRp}+`} RP
                       </div>
                     </div>
                   );

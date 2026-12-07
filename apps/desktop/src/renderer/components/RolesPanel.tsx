@@ -75,7 +75,7 @@ export function RolesPanel({
   const [credentials, setCredentials] = useState<CredentialMeta[]>([]);
   const [selectedRole, setSelectedRole] = useState<RoleId>('java-backend');
   const [modeTab, setModeTab] = useState<'campaign' | 'weekly' | 'free'>('campaign');
-  const [briefingChapter, setBriefingChapter] = useState<CampaignChapter | null>(null);
+  const [selectedChapterId, setSelectedChapterId] = useState<string>('');
   const [weeklyNoHints, setWeeklyNoHints] = useState(true);
 
   const [goal, setGoal] = useState('围绕高并发、核心原理与故障边界进行八轮实战演练');
@@ -112,6 +112,23 @@ export function RolesPanel({
 
   const chapters = useMemo(() => getCampaignChapters(selectedRole, evidence), [selectedRole, evidence]);
   const weeklyChallenges = useMemo(() => getWeeklyChallenges(selectedRole), [selectedRole]);
+  const currentRoleInfo = roles?.find((r) => r.id === selectedRole);
+
+  useEffect(() => {
+    const firstPreferred = chapters.find((c) => c.unlocked && !c.cleared) ?? chapters[0];
+    setSelectedChapterId((prev) => (chapters.some((c) => c.id === prev) ? prev : firstPreferred?.id ?? ''));
+  }, [chapters]);
+
+  const activeChapter = chapters.find((c) => c.id === selectedChapterId) ?? chapters[0] ?? null;
+
+  const totalDrafts = currentRoleInfo
+    ? currentRoleInfo.skills.reduce((sum, s) => sum + s.draftCount, 0) +
+      currentRoleInfo.behavioralSkills.reduce((sum, s) => sum + s.draftCount, 0)
+    : 0;
+  const totalReviewed = currentRoleInfo
+    ? currentRoleInfo.skills.reduce((sum, s) => sum + s.reviewedCount, 0) +
+      currentRoleInfo.behavioralSkills.reduce((sum, s) => sum + s.reviewedCount, 0)
+    : 0;
 
   const launchTaggedSession = async (params: {
     goal: string;
@@ -122,7 +139,7 @@ export function RolesPanel({
   }) => {
     if (submitting || activeSessionForRole) return;
     if (mode === 'live' && !credentialRef) {
-      onToast('请先在右上角「模型凭证」保存至少一条 LLM 凭证，再启动 live 模式。');
+      onToast('请先在「系统 → 模型凭证」保存至少一条 LLM 凭证，再启动 live 模式。');
       onOpenVault();
       return;
     }
@@ -202,37 +219,17 @@ export function RolesPanel({
 
       sfx.confirm();
       onToast(`已启动：${params.tag.title}`);
-      setBriefingChapter(null);
       onSessionReady(res.data.sessionId);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleOpenChapter = async (ch: CampaignChapter) => {
-    if (rpgMeta.seenBriefings.includes(ch.id)) {
-      await launchTaggedSession({
-        goal: ch.goal,
-        durationMinutes: ch.durationMinutes,
-        practiceMode: ch.practiceMode,
-        pressure: ch.pressure,
-        tag: {
-          kind: 'campaign',
-          chapterId: ch.id,
-          title: `${ch.code} ${ch.name}`,
-          hintsDisabled: false,
-          targetQuestions: 8,
-          createdAt: Date.now(),
-        },
-      });
-      return;
+  const handleLaunchChapter = async (ch: CampaignChapter) => {
+    if (!rpgMeta.seenBriefings.includes(ch.id)) {
+      const prefRes = await bridge.updateRpgPrefs({ markBriefingSeen: ch.id });
+      if (prefRes.ok) onMetaUpdated(prefRes.data);
     }
-    setBriefingChapter(ch);
-  };
-
-  const handleConfirmBriefing = async (ch: CampaignChapter) => {
-    const prefRes = await bridge.updateRpgPrefs({ markBriefingSeen: ch.id });
-    if (prefRes.ok) onMetaUpdated(prefRes.data);
     await launchTaggedSession({
       goal: ch.goal,
       durationMinutes: ch.durationMinutes,
@@ -269,225 +266,225 @@ export function RolesPanel({
   return (
     <section className={`panel${active ? ' active' : ''}`} id="roles">
       <div className="page-head">
-        <div className="over">MISSION SELECT / CAMPAIGN · WEEKLY · FREE PLAY</div>
-        <h1>选择岗位与关卡</h1>
-        <div className="sub">
-          双岗 6 主技能 + 独立协作维。当前题库诚实标注：开发草案（0 人工盲审 · 不冒充已过审）。提示永久免费、压力终面始终开放体验。
+        <div className="page-head-left">
+          <span className="page-num">01</span>
+          <h1>开始面试</h1>
+          <span
+            className="boundary-tag"
+            title={`当前题库为开发草案（${totalDrafts} 道，${totalReviewed} 道人工盲审，不冒充已过审/已发布）；提示永久免费，压力模式始终开放。`}
+          >
+            草案题库
+          </span>
+        </div>
+        <div className="page-head-right">
+          <div className="seg-rail" role="tablist" aria-label="切换目标岗位">
+            {(roles ?? []).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className={`seg-btn${selectedRole === r.id ? ' active' : ''}`}
+                onClick={() => {
+                  sfx.tick();
+                  setSelectedRole(r.id);
+                }}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="detail">
         <div className="scroll-box">
-          <div className="choice-layout">
-            {(roles ?? []).map((role, idx) => {
-              const isSelected = role.id === selectedRole;
-              const totalDrafts =
-                role.skills.reduce((sum, s) => sum + s.draftCount, 0) +
-                role.behavioralSkills.reduce((sum, s) => sum + s.draftCount, 0);
-              const totalReviewed =
-                role.skills.reduce((sum, s) => sum + s.reviewedCount, 0) +
-                role.behavioralSkills.reduce((sum, s) => sum + s.reviewedCount, 0);
-              return (
-                <button
-                  key={role.id}
-                  type="button"
-                  className={`choice${isSelected ? ' selected' : ''}`}
-                  onClick={() => {
-                    sfx.tick();
-                    setSelectedRole(role.id);
-                    setBriefingChapter(null);
-                  }}
-                >
-                  <small>
-                    0{idx + 1} / {role.label}
-                    {auditMode ? ` · ${role.catalogVersion} · draft=${totalDrafts} · reviewed=${totalReviewed}` : ` · ${totalDrafts} 道草案题`}
-                  </small>
-                  <strong>{role.label}工程师</strong>
-                  <div className="skill-tags">
-                    {role.skills.map((s) => (
-                      <span key={s.skillId} className="skill-chip">
-                        {s.label} ({s.draftCount})
-                      </span>
-                    ))}
-                    {role.behavioralSkills.map((b) => (
-                      <span key={b.skillId} className="skill-chip">
-                        {b.label} ({b.draftCount})
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {auditMode && currentRoleInfo && (
+            <div className="audit-strip">
+              catalogVersion={currentRoleInfo.catalogVersion} · draftCount={totalDrafts} · reviewedCount={totalReviewed} ·
+              免费提示上限 2 次/题 · 压力终面无金币门槛
+            </div>
+          )}
 
           {activeSessionForRole && (
-            <div className="glass" style={{ marginTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div className="inline-notice">
               <div>
-                <div className="micro">ACTIVE MISSION / 当前岗位有进行中场次</div>
-                <div className="tip" style={{ margin: 0 }}>
-                  {rpgMeta.sessionTags[activeSessionForRole.sessionId]?.title ?? activeSessionForRole.sessionId}（已答{' '}
-                  {activeSessionForRole.submittedCount} 题）。同岗位同时仅运行一场，可先继续或收尾生成战报。
-                </div>
+                <strong>进行中场次：</strong>
+                {rpgMeta.sessionTags[activeSessionForRole.sessionId]?.title ?? activeSessionForRole.sessionId}（已答{' '}
+                {activeSessionForRole.submittedCount} 题）
               </div>
-              <button type="button" className="btn" onClick={() => onSessionReady(activeSessionForRole.sessionId)}>
+              <button type="button" className="btn sm" onClick={() => onSessionReady(activeSessionForRole.sessionId)}>
                 继续该场面试 ↗
               </button>
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 8, marginTop: 14, marginBottom: 12, flexWrap: 'wrap' }}>
-            <button type="button" className={`btn sm${modeTab === 'campaign' ? '' : ' secondary'}`} onClick={() => setModeTab('campaign')}>
-              主线 4 幕 / CAMPAIGN
-            </button>
-            <button type="button" className={`btn sm${modeTab === 'weekly' ? '' : ' secondary'}`} onClick={() => setModeTab('weekly')}>
-              每周专题周 / WEEKLY
-            </button>
-            <button type="button" className={`btn sm${modeTab === 'free' ? '' : ' secondary'}`} onClick={() => setModeTab('free')}>
-              自由演练 / FREE PLAY
-            </button>
+          <div className="tab-rail">
+            <div className="tab-links">
+              <button type="button" className={`tab-link${modeTab === 'campaign' ? ' active' : ''}`} onClick={() => setModeTab('campaign')}>
+                主线 4 幕
+              </button>
+              <button type="button" className={`tab-link${modeTab === 'weekly' ? ' active' : ''}`} onClick={() => setModeTab('weekly')}>
+                每周专题
+              </button>
+              <button type="button" className={`tab-link${modeTab === 'free' ? ' active' : ''}`} onClick={() => setModeTab('free')}>
+                自由演练
+              </button>
+            </div>
+            {modeTab === 'weekly' && (
+              <button
+                type="button"
+                className={`util-btn${weeklyNoHints ? ' active' : ''}`}
+                onClick={() => setWeeklyNoHints((v) => !v)}
+              >
+                {weeklyNoHints ? '标准禁提示规则：开' : '标准禁提示规则：关'}
+              </button>
+            )}
           </div>
 
           {modeTab === 'campaign' && (
             <>
-              {briefingChapter && (
-                <div className="glass" style={{ borderLeftColor: briefingChapter.portrait === 'hero-neon' ? '#ff7c9c' : '#69fff0' }}>
-                  <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <img
-                      src={briefingChapter.portrait === 'hero-neon' ? HERO_NEON_IMG : OPERATOR_IMG}
-                      alt={briefingChapter.name}
-                      style={{ width: 68, height: 68, objectFit: 'cover', border: '1px solid #69fff0' }}
-                    />
-                    <div style={{ flex: 1, minWidth: 240 }}>
-                      <div className="micro">MISSION BRIEFING / {briefingChapter.code} {briefingChapter.name}</div>
-                      {briefingChapter.briefingLines.map((line, i) => (
-                        <div key={i} className="tip" style={{ margin: '3px 0' }}>
-                          <strong>{line.speaker}：</strong> {line.text}
+              <div className="route-track" role="listbox" aria-label="主线四幕路线图">
+                {chapters.map((ch, idx) => {
+                  const selected = activeChapter?.id === ch.id;
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className={`route-node${ch.cleared ? ' cleared' : ''}${ch.pressure ? ' boss' : ''}${selected ? ' selected' : ''}${ch.unlocked ? '' : ' locked'}`}
+                      onClick={() => {
+                        sfx.tick();
+                        setSelectedChapterId(ch.id);
+                      }}
+                    >
+                      <span className="route-dot">{ch.cleared ? '✓' : `0${idx + 1}`}</span>
+                      <span className="route-title">{ch.name}</span>
+                      <span className="route-meta">
+                        {ch.durationMinutes} 分钟{ch.pressure ? ' · 高压 BOSS' : ''} · {ch.cleared ? '已通关' : ch.unlocked ? '可潜航' : '待前置'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeChapter && (
+                <div className="briefing-stage">
+                  <img
+                    className={`briefing-portrait${activeChapter.portrait === 'hero-neon' ? ' boss' : ''}`}
+                    src={activeChapter.portrait === 'hero-neon' ? HERO_NEON_IMG : OPERATOR_IMG}
+                    alt={activeChapter.name}
+                  />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+                      <span className="rpg-pill">{activeChapter.code}</span>
+                      {activeChapter.pressure && <span className="rpg-pill warn">BOSS 压力终面</span>}
+                      <span className={`rpg-pill${activeChapter.cleared ? ' gold' : ''}`}>
+                        {activeChapter.cleared ? '★ 已通关' : activeChapter.unlocked ? '已解锁' : '前置未达成'}
+                      </span>
+                    </div>
+                    <h2 style={{ margin: '0 0 8px', fontSize: 24, fontWeight: 900, color: '#ffffff' }}>{activeChapter.name}</h2>
+                    <div className="body-copy" style={{ color: '#cbeeff', marginBottom: 14 }}>
+                      {activeChapter.subtitle}
+                    </div>
+                    <div className="quote-rule" style={{ borderLeftColor: activeChapter.portrait === 'hero-neon' ? '#ff7ca1' : '#69fff0', marginBottom: 14 }}>
+                      {activeChapter.briefingLines.map((line, i) => (
+                        <div key={i} style={{ margin: i > 0 ? '6px 0 0' : 0 }}>
+                          <strong>{line.speaker}：</strong>
+                          {line.text}
                         </div>
                       ))}
-                      <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn sm"
-                          disabled={submitting || Boolean(activeSessionForRole)}
-                          onClick={() => void handleConfirmBriefing(briefingChapter)}
-                        >
-                          {submitting ? '正在连接终端...' : '跳过并直接开战 ↗'}
+                    </div>
+                    <div className="sub-meta" style={{ marginBottom: 16 }}>
+                      通关要求：{activeChapter.clearCriteria} · 默认 8 轮追问 · 每题含 2 次免费提示
+                    </div>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={submitting || Boolean(activeSessionForRole) || !activeChapter.unlocked}
+                        onClick={() => void handleLaunchChapter(activeChapter)}
+                      >
+                        {submitting
+                          ? '正在连接终端...'
+                          : activeChapter.unlocked
+                            ? activeChapter.cleared
+                              ? '再次挑战此幕 ↗'
+                              : '确认简报并开战 ↗'
+                            : '前置未达成'}
+                      </button>
+                      {!activeChapter.unlocked && (
+                        <button type="button" className="btn secondary sm" onClick={() => setModeTab('free')}>
+                          去自由演练直达压力终面 →
                         </button>
-                        <button type="button" className="util-btn" onClick={() => setBriefingChapter(null)}>
-                          取消
-                        </button>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="chapter-grid">
-                {chapters.map((ch) => (
-                  <div
-                    key={ch.id}
-                    className={`chapter-card${ch.pressure ? ' boss' : ''}${ch.unlocked ? '' : ' locked'}`}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <span className="micro" style={{ marginBottom: 0 }}>
-                          {ch.code} · {ch.durationMinutes}MIN {ch.pressure ? '· BOSS' : ''}
-                        </span>
-                        <span className={`rpg-pill${ch.cleared ? ' gold' : ''}`}>
-                          {ch.cleared ? '★ 已通关' : ch.unlocked ? '已解锁' : '待前置推进'}
-                        </span>
-                      </div>
-                      <strong style={{ display: 'block', marginTop: 6, color: '#fff', fontSize: 15 }}>{ch.name}</strong>
-                      <div className="tip" style={{ fontSize: 12, margin: '4px 0' }}>
-                        {ch.subtitle}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#8deeff' }}>通关条件：{ch.clearCriteria}</div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        disabled={submitting || Boolean(activeSessionForRole) || !ch.unlocked}
-                        onClick={() => void handleOpenChapter(ch)}
-                      >
-                        {ch.unlocked ? (ch.cleared ? '再次挑战 ↗' : '开始潜航 ↗') : '前置未达成（可在自由演练直达）'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {currentRoleInfo && (
+                <div className="sub-meta" style={{ marginTop: 22, paddingTop: 12, borderTop: '1px solid rgba(105, 255, 240, 0.14)' }}>
+                  覆盖能力维：{currentRoleInfo.skills.map((s) => s.label).join(' · ')}
+                  {currentRoleInfo.behavioralSkills.length > 0 && ` ｜ 独立协作维：${currentRoleInfo.behavioralSkills.map((b) => b.label).join(' · ')}`}
+                </div>
+              )}
             </>
           )}
 
           {modeTab === 'weekly' && (
-            <>
-              <div className="glass" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                <div>
-                  <div className="micro">WEEKLY THEME / 同岗位每周专题挑战周</div>
-                  <div className="tip" style={{ margin: 0 }}>
-                    固定专题聚焦，可开启“0 提示标准竞技规则”，结束后生成可对比脱敏挑战卡与双份试炼币记录。
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={`util-btn${weeklyNoHints ? ' active' : ''}`}
-                  onClick={() => setWeeklyNoHints((v) => !v)}
-                >
-                  {weeklyNoHints ? '已开启：禁提示标准规则 (0 提示)' : '普通练习规则 (保留 2 次免费提示)'}
-                </button>
+            <div className="ruled-table">
+              <div className="ruled-head" style={{ gridTemplateColumns: '110px 220px 140px 1fr 160px' }}>
+                <span>周期</span>
+                <span>专题名称</span>
+                <span>聚焦技能</span>
+                <span>挑战说明</span>
+                <span style={{ textAlign: 'right' }}>操作</span>
               </div>
-              <div className="chapter-grid">
-                {weeklyChallenges.map((wk) => (
-                  <div key={wk.id} className="chapter-card">
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span className="micro" style={{ marginBottom: 0 }}>
-                          {wk.weekBadge}
-                        </span>
-                        <span className="rpg-pill">{wk.focusSkillLabel}</span>
-                      </div>
-                      <strong style={{ display: 'block', marginTop: 6, color: '#fff' }}>{wk.title}</strong>
-                      <div className="tip" style={{ fontSize: 12, margin: '4px 0' }}>
-                        {wk.summary}
-                      </div>
-                    </div>
+              {weeklyChallenges.map((wk) => (
+                <div key={wk.id} className="ruled-row" style={{ gridTemplateColumns: '110px 220px 140px 1fr 160px' }}>
+                  <span className="rpg-pill">{wk.weekBadge}</span>
+                  <strong style={{ color: '#ffffff' }}>{wk.title}</strong>
+                  <span style={{ color: '#9deeff' }}>{wk.focusSkillLabel}</span>
+                  <span className="sub-meta" style={{ fontSize: 13 }}>
+                    {wk.summary}
+                  </span>
+                  <div style={{ textAlign: 'right' }}>
                     <button
                       type="button"
                       className="btn sm"
                       disabled={submitting || Boolean(activeSessionForRole)}
                       onClick={() => void handleStartWeekly(wk)}
                     >
-                      进入专题对战 ({wk.durationMinutes}m) ↗
+                      进入对战 {wk.durationMinutes}m ↗
                     </button>
                   </div>
-                ))}
-              </div>
-            </>
+                </div>
+              ))}
+            </div>
           )}
 
           {modeTab === 'free' && (
-            <div className="glass">
-              <div className="micro">FREE PLAY / 自由演练配置（含在线 Live 凭证接入 · 压力模式无门槛直通）</div>
-              <div className="config-grid">
-                <div className="field" style={{ gridColumn: 'span 2' }}>
-                  <label htmlFor="roleGoal">本场训练目标 (Goal)</label>
-                  <input id="roleGoal" value={goal} maxLength={500} onChange={(e) => setGoal(e.target.value)} />
+            <div>
+              <div className="form-sheet">
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label htmlFor="roleGoal">本场训练目标</label>
+                  <input id="roleGoal" className="underline-input" value={goal} maxLength={500} onChange={(e) => setGoal(e.target.value)} />
                 </div>
                 <div className="field">
                   <label htmlFor="practiceModeSelect">规划策略</label>
                   <select
                     id="practiceModeSelect"
+                    className="underline-select"
                     value={practiceMode}
                     onChange={(e) => setPracticeMode(e.target.value as 'weakness-focus' | 'broad-coverage')}
                   >
-                    <option value="weakness-focus">突击弱点 (weakness-focus)</option>
-                    <option value="broad-coverage">全面探索 (broad-coverage)</option>
+                    <option value="weakness-focus">突击弱点</option>
+                    <option value="broad-coverage">全面探索</option>
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="durationInput">时长预算 (15–25 分钟)</label>
+                  <label htmlFor="durationInput">时长预算（15–25 分钟）</label>
                   <input
                     id="durationInput"
+                    className="underline-input"
                     type="number"
                     min={15}
                     max={25}
@@ -499,17 +496,19 @@ export function RolesPanel({
                   <label htmlFor="runtimeModeSelect">运行模式</label>
                   <select
                     id="runtimeModeSelect"
+                    className="underline-select"
                     value={mode}
                     onChange={(e) => setMode(e.target.value as 'offline-fixture' | 'live')}
                   >
-                    <option value="offline-fixture">离线确定性校验 (零付费)</option>
-                    <option value="live">在线真实模型 (需 DPAPI 凭证授权)</option>
+                    <option value="offline-fixture">离线确定性校验（零付费）</option>
+                    <option value="live">在线真实模型（需系统凭证授权）</option>
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="pressureCheck">追问强度（始终开放）</label>
+                  <label htmlFor="pressureCheck">追问强度（始终免费开放）</label>
                   <select
                     id="pressureCheck"
+                    className="underline-select"
                     value={pressure ? 'yes' : 'no'}
                     onChange={(e) => setPressure(e.target.value === 'yes')}
                   >
@@ -520,25 +519,26 @@ export function RolesPanel({
               </div>
 
               {mode === 'live' && (
-                <div className="config-grid" style={{ marginTop: 10 }}>
+                <div className="form-sheet" style={{ paddingTop: 4, borderTop: '1px solid rgba(105, 255, 240, 0.16)' }}>
                   <div className="field">
-                    <label htmlFor="liveProvider">供应商 (Provider)</label>
+                    <label htmlFor="liveProvider">供应商</label>
                     <select
                       id="liveProvider"
+                      className="underline-select"
                       value={providerId}
                       onChange={(e) => setProviderId(e.target.value as 'bailian' | 'qianwen')}
                     >
-                      <option value="bailian">阿里云百炼 (dashscope.aliyuncs.com)</option>
-                      <option value="qianwen">千问 MaaS (maas.qianwenaiapi.com)</option>
+                      <option value="bailian">阿里云百炼</option>
+                      <option value="qianwen">千问 MaaS</option>
                     </select>
                   </div>
                   <div className="field">
                     <label htmlFor="liveModel">模型 ID</label>
-                    <input id="liveModel" value={modelId} onChange={(e) => setModelId(e.target.value)} />
+                    <input id="liveModel" className="underline-input" value={modelId} onChange={(e) => setModelId(e.target.value)} />
                   </div>
-                  <div className="field">
-                    <label htmlFor="liveCred">本地凭证引用 (DPAPI Vault)</label>
-                    <select id="liveCred" value={credentialRef} onChange={(e) => setCredentialRef(e.target.value)}>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label htmlFor="liveCred">本地凭证引用（Windows DPAPI）</label>
+                    <select id="liveCred" className="underline-select" value={credentialRef} onChange={(e) => setCredentialRef(e.target.value)}>
                       <option value="">-- 请选择 LLM 凭证 --</option>
                       {credentials
                         .filter((c) => c.capability === 'llm')
@@ -552,7 +552,7 @@ export function RolesPanel({
                 </div>
               )}
 
-              <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ marginTop: 12, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn"
@@ -565,7 +565,7 @@ export function RolesPanel({
                       pressure,
                       tag: {
                         kind: 'free',
-                        title: pressure ? '自由演练 [高压终面模式]' : '自由演练',
+                        title: pressure ? '自由演练 [高压终面]' : '自由演练',
                         hintsDisabled: false,
                         targetQuestions: 8,
                         createdAt: Date.now(),
@@ -573,11 +573,11 @@ export function RolesPanel({
                     })
                   }
                 >
-                  {submitting ? '正在创建会话...' : '启动自由演练会话 ↗'}
+                  {submitting ? '正在创建会话...' : '启动自由演练 ↗'}
                 </button>
                 {mode === 'live' && (
                   <button type="button" className="btn secondary sm" onClick={onOpenVault}>
-                    管理 safeStorage 凭证
+                    管理凭证库
                   </button>
                 )}
               </div>

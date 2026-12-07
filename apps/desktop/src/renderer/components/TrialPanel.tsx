@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DesktopBridge, HintStatusView, LocalSessionView, LocalSpeechTaskView, RpgMeta } from '../../shared/bridge.ts';
 import type { LocalEvent } from '../../../../../packages/contracts/src/local-runtime.ts';
 import { HERO_NEON_IMG, OPERATOR_IMG } from '../lib/assets.ts';
@@ -33,7 +33,7 @@ export function TrialPanel({
 }) {
   const [session, setSession] = useState<LocalSessionView | null>(null);
   const [hintStatus, setHintStatus] = useState<HintStatusView | null>(null);
-  const [hintText, setHintText] = useState('每道题默认拥有 2 次免费战术提示（永久不扣金币），提示后会自动同步版本号。');
+  const [hintText, setHintText] = useState('每题默认含 2 次免费提示，不扣试炼币。');
   const [answerText, setAnswerText] = useState('');
   const [followUpText, setFollowUpText] = useState('');
   const [terminalLines, setTerminalLines] = useState<string[]>([
@@ -44,13 +44,11 @@ export function TrialPanel({
   const [pendingOp, setPendingOp] = useState<PendingOperation | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(0);
 
-  // RPG Combat HUD state
   const [combo, setCombo] = useState(0);
   const [judgment, setJudgment] = useState<TurnJudgment | null>(null);
   const [typedQuestion, setTypedQuestion] = useState('');
   const [micLevel, setMicLevel] = useState(0);
 
-  // Speech states
   const recorderRef = useRef<ActiveRecorder | null>(null);
   const ttsAudioUrlRef = useRef<string | null>(null);
   const lastSeenAnswerIdRef = useRef<string | null>(null);
@@ -104,7 +102,6 @@ export function TrialPanel({
     void refreshSession(sessionId);
   }, [active, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Typewriter reveal for incoming question
   useEffect(() => {
     const fullText = session?.question?.text ?? '';
     if (!fullText) {
@@ -176,7 +173,7 @@ export function TrialPanel({
       const job = await bridge.waitForJob(res.data.jobId);
       if (!job.ok) {
         sfx.error();
-        onToast(`${job.code}: ${job.message}（已保留原 operationId，可直接重试恢复）`);
+        onToast(`${job.code}: ${job.message}（已保留原流水号，可直接重试恢复）`);
         return;
       }
       if (job.data.status !== 'completed') {
@@ -206,8 +203,8 @@ export function TrialPanel({
         setFollowUpText('');
         setHintText(
           hintsDisabledByArena
-            ? '当前为「零提示标准竞技局」，本场禁用战术提示以确保可比性。'
-            : '新题目已到达，本题拥有 2 次免费提示额度（不扣试炼币）。',
+            ? '当前为禁提示标准竞技局，本场禁用提示以保持同基准对比。'
+            : '新题目已到达，本题拥有 2 次免费提示额度，不扣试炼币。',
         );
         sfx.typePulse();
         appendLog(`session.nextQuestion --rev=${session.revision} -> ok`);
@@ -223,7 +220,7 @@ export function TrialPanel({
       : answerText.trim();
 
     if (isClarification && followUpText.trim().length === 0) {
-      onToast('请在原文前缀末尾输入非空澄清补充，或直接点击“结算战报”。');
+      onToast('请输入非空澄清补充，或直接点击“结算战报”。');
       return;
     }
     if (!finalText) {
@@ -246,7 +243,7 @@ export function TrialPanel({
 
   const handleRequestHint = async () => {
     if (hintsDisabledByArena) {
-      onToast('标准竞技规则下已禁用提示，如需辅导请使用主线或自由演练模式。');
+      onToast('标准竞技规则下已禁用提示，如需辅导请切回主线或自由演练。');
       return;
     }
     if (!session || !hintStatus?.available || busy) return;
@@ -271,7 +268,7 @@ export function TrialPanel({
       }
       sfx.hint();
       setPendingOp(null);
-      setHintText(`[第 ${res.data.level} 级免费提示 · 剩余 ${res.data.remaining} 次 · 不扣金币]\n${res.data.text}`);
+      setHintText(`第 ${res.data.level} 级免费提示 · 剩 ${res.data.remaining} 次\n${res.data.text}`);
       appendLog(`hint.request --level=${res.data.level} remaining=${res.data.remaining}`);
       await refreshSession(session.sessionId);
     } finally {
@@ -460,32 +457,31 @@ export function TrialPanel({
   return (
     <section className={`panel${active ? ' active' : ''}`} id="trial">
       <div className="terminal-headline">
-        <div className="term-prefix">
-          <span className="led" />
-          {sessionTag?.title ?? 'INTERVIEW BATTLEFIELD / 8-ROUND PROTOCOL'}
-          <span className={`status-chip${session?.mode === 'live' ? ' live' : ' warn'}`}>
-            {session?.mode === 'live' ? 'LIVE 在线模型已授权' : '离线校验模式 · 零费用'}
-          </span>
-          {hintsDisabledByArena && <span className="rpg-pill warn">竞技局 · 禁止提示</span>}
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap' }}>
+          <h1>
+            面试<span>试炼</span>
+          </h1>
+          <div className="term-prefix">
+            <span className="led" />
+            <span>{sessionTag?.title ?? '实战对决'}</span>
+            {hintsDisabledByArena && <span className="rpg-pill warn">禁提示竞技</span>}
+          </div>
         </div>
-        <h1>
-          面试<span>试炼</span>
-        </h1>
         <div className="term-sub">
           {session
             ? auditMode
-              ? `${session.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'} · ${session.sessionId} · phase=${session.phase} · revision=${session.revision}`
-              : `${session.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'} · 答满 1 题即可随时生成战报，完整闯关为 ${totalTarget} 轮`
-            : '请先选择关卡或自由演练以进入深蓝终端'}
+              ? `${session.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'} · ${session.sessionId} · phase=${session.phase} · rev=${session.revision} · ${session.mode}`
+              : `${session.roleId === 'java-backend' ? 'Java 后端' : 'Web 前端'} · 答满 1 题可随时结算战报 · ${session.mode === 'live' ? '在线模型' : '离线确定性'}`
+            : '请先选择岗位与关卡'}
         </div>
       </div>
 
       {!session ? (
         <div className="detail">
-          <div className="glass">
-            <div className="micro">NO ACTIVE MISSION</div>
-            <p className="tip">当前尚未加载面试会话。请前往「选择岗位与关卡」创建新场次，或在「历史档案」恢复未结束场次。</p>
-            <button type="button" className="btn" onClick={onGoRoles}>
+          <div className="quote-rule" style={{ maxWidth: 520, marginTop: 20 }}>
+            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>当前未加载面试场次</div>
+            <p className="tip">前往「01 开始面试」选择主线章节，或在「03 历史档案」恢复未结束场次。</p>
+            <button type="button" className="btn" style={{ marginTop: 8 }} onClick={onGoRoles}>
               前往选择关卡 ↗
             </button>
           </div>
@@ -494,24 +490,22 @@ export function TrialPanel({
         <div className="terminal-scene">
           <div className="terminal-main">
             <div className="boss-hud-bar">
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#9cf6ff', fontFamily: 'Consolas, monospace' }}>
-                  <span>
-                    BOSS SHIELD // {bossShieldPct}% · 回合 {Math.min(totalTarget, completedRounds + (session.question ? 1 : 0))}/{totalTarget}
-                  </span>
-                  <span>
-                    {combo >= 2 ? `🔥 COMBO x${combo}` : `已得分 ${session.scoredCount} · 弃评 ${session.unscoredCount}`} · 剩余{' '}
-                    <b>{formatDuration(remainingSec)}</b>
-                  </span>
-                </div>
-                <div className="boss-nodes">
-                  {Array.from({ length: totalTarget }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`boss-node${idx < completedRounds ? ' done' : idx === completedRounds && session.question ? ' active' : ''}`}
-                    />
-                  ))}
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: '#9cf6ff' }}>
+                <span>
+                  BOSS 护盾 {bossShieldPct}% · 第 {Math.min(totalTarget, completedRounds + (session.question ? 1 : 0))}/{totalTarget} 轮
+                </span>
+                <span>
+                  {combo >= 2 ? `🔥 COMBO x${combo}` : `得分 ${session.scoredCount} · 弃评 ${session.unscoredCount}`} · 剩余{' '}
+                  <b>{formatDuration(remainingSec)}</b>
+                </span>
+              </div>
+              <div className="boss-nodes">
+                {Array.from({ length: totalTarget }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`boss-node${idx < completedRounds ? ' done' : idx === completedRounds && session.question ? ' active' : ''}`}
+                  />
+                ))}
               </div>
               {pendingOp && auditMode && <span className="rpg-pill warn">op={pendingOp.operationId}</span>}
             </div>
@@ -519,8 +513,8 @@ export function TrialPanel({
             {judgment && (
               <div className={`verdict-stamp ${judgment.accent}`}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <strong style={{ fontSize: 14, color: '#fff' }}>{judgment.label}</strong>
-                  <span style={{ fontSize: 11, color: '#baf9ff' }}>{judgment.sublabel}</span>
+                  <strong style={{ fontSize: 15, color: '#fff' }}>{judgment.label}</strong>
+                  <span style={{ fontSize: 13, color: '#baf9ff' }}>{judgment.sublabel}</span>
                 </div>
               </div>
             )}
@@ -538,20 +532,20 @@ export function TrialPanel({
 
             <div className="terminal-question">
               <div className="terminal-label">
-                <span>// INCOMING_QUESTION {auditMode && session.question ? `(${session.question.id})` : ''}</span>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <span>当前考题 {auditMode && session.question ? `· ${session.question.id}` : ''}</span>
+                <div style={{ display: 'flex', gap: 8 }}>
                   {session.question && typedQuestion.length < session.question.text.length && (
                     <button
                       type="button"
                       className="util-btn"
                       onClick={() => setTypedQuestion(session.question?.text ?? '')}
                     >
-                      ⚡ 立即展开全题
+                      展开全题
                     </button>
                   )}
                   {session.question && (
                     <button type="button" className="util-btn" disabled={busy} onClick={() => void handlePlayTts()}>
-                      🔊 播报题目 (24kHz)
+                      🔊 播报题目
                     </button>
                   )}
                   {!session.question && session.phase !== 'completed' && (
@@ -571,24 +565,24 @@ export function TrialPanel({
               >
                 {session.question
                   ? typedQuestion || session.question.text
-                  : '当前暂无待作答题目，请点击“提取下一题”继续闯关，或点击“生成正式战报”完成结算。'}
+                  : '当前暂无待作答题目，点击下方「提取下一题」或「结算战报」。'}
               </div>
             </div>
 
             {session.needsClarification && session.clarification && (
               <div className="clarification-banner">
-                <strong>需要澄清补充：</strong> {session.clarification.prompt}（将保留原回答前缀并继续同一轮评估）
+                <strong>需要澄清补充：</strong> {session.clarification.prompt}
               </div>
             )}
 
             <div className="terminal-editor">
               <div className="editor-hud">
-                <span>{session.needsClarification ? '澄清补充区（仅追加细节）' : '候选人作答终端'}</span>
-                <span>快捷键 Ctrl+Enter 提交 · 支持输入「不会」触发诚实弃评</span>
+                <span>{session.needsClarification ? '澄清补充区' : '候选人作答区'}</span>
+                <span>Ctrl+Enter 提交 · 输入「不会」记 null 不扣零分</span>
               </div>
               {session.needsClarification && session.clarification && (
                 <div className="clarification-prefix">
-                  <strong>已锁定原回答前缀：</strong> {session.clarification.previousText}
+                  <strong>已锁定原回答：</strong> {session.clarification.previousText}
                 </div>
               )}
               <div className="editor-content">
@@ -606,14 +600,14 @@ export function TrialPanel({
                     value={followUpText}
                     onChange={(e) => setFollowUpText(e.target.value)}
                     onKeyDown={handleEditorKeyDown}
-                    placeholder="// 请在上方原回答末尾补充细节、约束边界或示例...（Ctrl+Enter 提交）"
+                    placeholder="在原回答末尾补充机制细节、边界条件或示例...（Ctrl+Enter 提交）"
                   />
                 ) : (
                   <textarea
                     value={answerText}
                     onChange={(e) => setAnswerText(e.target.value)}
                     onKeyDown={handleEditorKeyDown}
-                    placeholder="// 输入你的回答；遇到真实未掌握的概念可直接输入「不会」触发诚实护盾（记 null 不扣零分）"
+                    placeholder="输入你的真实回答；遇到不会的问题可直接输入「不会」触发诚实弃评（记 null 不计零分）"
                   />
                 )}
               </div>
@@ -622,7 +616,7 @@ export function TrialPanel({
                 <span className={`check-pill${draftSignals.boundary ? ' lit' : ''}`}>✓ 边界约束</span>
                 <span className={`check-pill${draftSignals.recovery ? ' lit' : ''}`}>✓ 故障恢复</span>
                 <span className={`check-pill${draftSignals.example ? ' lit' : ''}`}>✓ 场景示例</span>
-                <span style={{ marginLeft: 'auto', fontSize: 11, color: '#9ee8ff' }}>{currentDraft.length} CHARS</span>
+                <span style={{ marginLeft: 'auto', fontSize: 12, color: '#9ee8ff' }}>{currentDraft.length} 字</span>
               </div>
             </div>
 
@@ -634,7 +628,7 @@ export function TrialPanel({
                   disabled={!session.question || busy}
                   onClick={() => void handleToggleRecording()}
                 >
-                  {recording ? `⏹ 停止录音 (${recordElapsed}s / 120s)` : '🎙 语音作答 (16kHz PCM16 WAV)'}
+                  {recording ? `⏹ 停止录音 (${recordElapsed}s / 120s)` : '🎙 语音作答'}
                 </button>
                 {recording && (
                   <div className="rms-bars" aria-label="麦克风实时音量波形">
@@ -658,21 +652,22 @@ export function TrialPanel({
                       style={{ height: 28 }}
                     />
                     <button type="button" className="util-btn" onClick={() => void handleReleaseTts()}>
-                      释放播报缓冲
+                      释放播报
                     </button>
                   </>
                 )}
               </div>
               {speechTask && (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
-                    style={{ flex: 1, minWidth: 200, padding: '6px 8px', background: '#031325', color: '#e6fbff', border: '1px solid #69fff055' }}
+                    className="underline-input"
+                    style={{ flex: 1, minWidth: 200 }}
                     value={transcriptDraft}
                     onChange={(e) => setTranscriptDraft(e.target.value)}
-                    placeholder="请核对或微调 ASR 转写文本"
+                    placeholder="请核对或微调语音转写文本"
                   />
                   <button type="button" className="btn sm" disabled={busy || !transcriptDraft.trim()} onClick={() => void handleConfirmSpeech()}>
-                    确认语音提交评分（不重发文本）
+                    确认语音提交
                   </button>
                 </div>
               )}
@@ -681,7 +676,7 @@ export function TrialPanel({
             <div className="terminal-actions">
               {session.question ? (
                 <button type="button" className="terminal-button execute" disabled={busy} onClick={handleSubmitAnswer}>
-                  ↗ EXECUTE ANSWER <small>提交回答 (Ctrl+Enter)</small>
+                  提交回答 (Ctrl+Enter)
                 </button>
               ) : (
                 <button
@@ -690,7 +685,7 @@ export function TrialPanel({
                   disabled={busy || session.phase === 'completed'}
                   onClick={handleNextQuestion}
                 >
-                  ↗ NEXT QUESTION <small>提取下一题</small>
+                  提取下一题 ↗
                 </button>
               )}
               <button
@@ -699,14 +694,11 @@ export function TrialPanel({
                 disabled={busy || hintsDisabledByArena || !hintStatus?.available || hintStatus.remaining <= 0}
                 onClick={() => void handleRequestHint()}
               >
-                ✧ TACTICAL HINT{' '}
-                <small>
-                  {hintsDisabledByArena
-                    ? '竞技局禁用提示'
-                    : hintStatus?.available
-                      ? `免费 · 剩 ${hintStatus.remaining} 次`
-                      : hintStatus?.reason ?? '不可用'}
-                </small>
+                {hintsDisabledByArena
+                  ? '竞技局已禁提示'
+                  : hintStatus?.available
+                    ? `免费提示 · 剩 ${hintStatus.remaining} 次`
+                    : hintStatus?.reason ?? '提示不可用'}
               </button>
               <button
                 type="button"
@@ -714,7 +706,7 @@ export function TrialPanel({
                 disabled={busy || completedRounds === 0}
                 onClick={handleComplete}
               >
-                ⌁ SESSION.COMPLETE <small>{completedRounds === 0 ? '至少答 1 题可结算' : '结算正式战报'}</small>
+                {completedRounds === 0 ? '至少答 1 题可结算' : '结算战报'}
               </button>
             </div>
           </div>
@@ -722,10 +714,10 @@ export function TrialPanel({
           <aside className="terminal-side">
             <div className="terminal-portrait">
               <img src={isBossMode ? HERO_NEON_IMG : OPERATOR_IMG} alt={isBossMode ? 'ABYSS BOSS' : 'ASTRA 向导'} />
-              <div className="portrait-name">{isBossMode ? 'ABYSS BOSS // PRESSURE MODE' : 'ASTRA // COACH HOST'}</div>
+              <div className="portrait-name">{isBossMode ? 'ABYSS BOSS · 压力模式' : 'ASTRA · 面试官'}</div>
             </div>
 
-            <div className="terminal-side-label">{judgment ? 'ASTRA // REACTION & HINT' : 'OUTPUT / 免费提示与反馈'}</div>
+            <div className="terminal-side-label">{judgment ? 'ASTRA 反馈与提示' : '战术提示'}</div>
             <div className="hinttext">
               {judgment && <div style={{ color: '#9cfaff', marginBottom: 6 }}>「{judgment.astraLine}」</div>}
               <div>{hintText}</div>
@@ -733,28 +725,27 @@ export function TrialPanel({
 
             {session.lastAnswer && (
               <>
-                <div className="terminal-side-label">LAST TURN / 上轮判定明细</div>
+                <div className="terminal-side-label">上轮判定</div>
                 <div className="hinttext" style={{ borderColor: '#69fff0' }}>
                   <div>
-                    状态: {session.lastAnswer.status}{' '}
                     {session.lastAnswer.status === 'scored' && session.lastAnswer.normalizedScore !== null
-                      ? `(${Math.round(session.lastAnswer.normalizedScore * 100)}%)`
-                      : '(null · 不计 0 分)'}
+                      ? `得分 ${Math.round(session.lastAnswer.normalizedScore * 100)}%`
+                      : `${session.lastAnswer.status} (null · 不计 0 分)`}
+                    {session.lastAnswer.assistance ? ' · 提示辅助已隔离' : ''}
                   </div>
-                  {session.lastAnswer.assistance && <div>提示辅助：已隔离独立能力分</div>}
                   {auditMode && session.lastAnswer.withheldFeedbackCount > 0 && (
-                    <div>暂缓反馈条目: {session.lastAnswer.withheldFeedbackCount}</div>
+                    <div className="sub-meta">暂缓反馈条目: {session.lastAnswer.withheldFeedbackCount}</div>
                   )}
-                  {session.lastAnswer.strengths.length > 0 && <div>亮点: {session.lastAnswer.strengths.join('；')}</div>}
-                  {session.lastAnswer.improvements.length > 0 && <div>改进: {session.lastAnswer.improvements.join('；')}</div>}
+                  {session.lastAnswer.strengths.length > 0 && <div style={{ marginTop: 4 }}>亮点：{session.lastAnswer.strengths.join('；')}</div>}
+                  {session.lastAnswer.improvements.length > 0 && <div style={{ marginTop: 4 }}>改进：{session.lastAnswer.improvements.join('；')}</div>}
                 </div>
               </>
             )}
 
-            <div className="terminal-side-label">FAIRNESS & RECOVERY</div>
-            <div style={{ fontSize: 11, color: '#9edaf0', lineHeight: 1.5 }}>
-              • 正式写入由宿主事务提交；提示永久免费且与独立分隔离。
-              <br />• 异常断连重试将自动复用操作流水号，防重复提交与重复扣费。
+            <div className="sub-meta" style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid rgba(105, 255, 240, 0.14)' }}>
+              {auditMode
+                ? '正式写入由宿主事务提交；提示与独立分隔离；断连重试自动复用 operationId 防重复扣费。'
+                : '宿主事务提交 · 提示永久免费且独立计分'}
             </div>
           </aside>
         </div>
