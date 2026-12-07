@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/schema.ts",
     "./schema": "./src/schema.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./management": "./src/repositories/management.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",

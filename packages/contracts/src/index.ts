@@ -70,3 +70,4 @@ export * from './role-catalog.ts';
 export * from './local-learning.ts';
 export * from './local-experiment.ts';
 export * from './content-pack.ts';
+export * from './management.ts';

@@ -6,10 +6,13 @@ import {z} from 'zod';import {timingSafeEqual} from 'node:crypto';
 import type {PilotService} from './pilot/service.ts';import {PilotError} from './pilot/error.ts';import {readApiJson,readApiBody} from './pilot/body.ts';
 import {SpeechTaskCreateSchema} from '../../../packages/contracts/src/speech-task.ts';
 import{QuestionVoiceRequestSchema}from'../../../packages/contracts/src/tts.ts';
-export function createApiApp(service: 'api' | 'agent' = 'api',options:{pilot?:PilotService;internalToken?:string}={}) {
+import type {ManagementService} from './management/service.ts';
+import {createManagementApp} from './management/routes.ts';
+export function createApiApp(service: 'api' | 'agent' = 'api',options:{pilot?:PilotService;internalToken?:string;management?:ManagementService}={}) {
   const app = new Hono<{Variables:{userId:string}}>();
-  app.get('/health', (c) => c.json({ service, stage: options.pilot?'pilot':'scaffold', liveModelConfigured: false,
-    capabilities: options.pilot?['authenticated-workbench','sqlite-formal-workflows','student-speech-broker']:service === 'agent' ? ['offline-pi-spike', 'draft-seed-knowledge'] : ['health-only'] }));
+  app.get('/health', (c) => c.json({ service, stage: options.management?'management':options.pilot?'pilot':'scaffold', liveModelConfigured: false,
+    capabilities: options.management?['authenticated-management','postgres-formal-data','knowledge-review','content-releases','datasets','experiments','read-only-monitoring']:options.pilot?['authenticated-workbench','sqlite-formal-workflows','student-speech-broker']:service === 'agent' ? ['offline-pi-spike', 'draft-seed-knowledge'] : ['health-only'] }));
+  if(options.management)app.route('/',createManagementApp(options.management,{...(options.internalToken?{internalToken:options.internalToken}:{})}));
   if(options.pilot){
    const pilot=options.pilot;let active=0;
    app.use('/v1/*',async(c,next)=>{if(active>=8)throw new PilotError('RATE_LIMITED');active++;

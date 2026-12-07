@@ -89,7 +89,7 @@
     "test": "bun test",
     "check:knowledge": "bun run scripts/check-knowledge.ts",
     "openapi:generate": "bun run scripts/generate-openapi.ts",
-    "openapi:lint": "redocly lint docs/openapi.yaml docs/agent-openapi.yaml",
+    "openapi:lint": "redocly lint docs/openapi.yaml docs/agent-openapi.yaml docs/management-openapi.yaml",
     "db:generate": "bun run --cwd packages/db db:generate",
     "db:generate:local": "bun run --cwd packages/local-db db:generate",
     "db:migrate": "bun run --cwd packages/db db:migrate",

@@ -164,6 +164,7 @@ await writeFile(new URL('../docs/tool-schemas.json', import.meta.url), JSON.stri
 }, null, 2) + '\n');
 await import('./generate-agent-openapi.ts');
 await import('./generate-pilot-openapi.ts');
+await import('./generate-management-openapi.ts');
 console.log('Generated docs/openapi.yaml from explicit API design and public Zod contracts.');
 await writeFile(new URL('../docs/evaluation-schemas.json', import.meta.url), JSON.stringify({
   version: 1, turnInput: z.toJSONSchema(TurnInputSchema, { io: 'input' }),
