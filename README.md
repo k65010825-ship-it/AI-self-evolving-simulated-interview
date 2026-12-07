@@ -26,7 +26,7 @@ git switch <负责的分支>
 bun install --frozen-lockfile --ignore-scripts
 ```
 
-桌面主进程按[本地接入契约](docs/local-runtime-api.md)使用 `@interview/local-agent-client`，无需了解 Agent 内部实现。管理 HTTP API 的资源与待设计项见[接口导航](docs/api.md)。Agent 专属构建、调试与验收命令只在 feature/agent 文档维护。
+桌面主进程按[本地接入契约](docs/local-runtime-api.md)使用 `@interview/local-agent-client`，无需了解 Agent 内部实现。管理 HTTP API 的已实现契约见[管理接口文档](docs/management-api.md)与[接口导航](docs/api.md)。Agent 专属构建、调试与验收命令只在 feature/agent 文档维护。
 
 共同基线检查：
 
@@ -50,7 +50,7 @@ schema/生成器变更才运行 `openapi:generate` 并提交生成物。旧 `dev
 apps/
   agent/src/local/     本地宿主、SQLite、stdio、凭证代理（feature/agent）
   agent/src/           Pi、规划、评分、记忆、压缩、恢复、语音与评测核心
-  api/                 管理 API 接入位置；旧面试服务仅作回归
+  api/                 管理 HTTPS API（账号/审核/内容包/只读监控/评测集/受控实验）；旧面试服务仅作回归
   desktop/             master 的历史骨架；新桌面由前端负责，Agent 分支已删除
 packages/
   contracts/           跨进程/服务 Zod schema 真值

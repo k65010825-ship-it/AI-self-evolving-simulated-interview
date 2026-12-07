@@ -1,0 +1,409 @@
+import { useCallback, useEffect, useState } from 'react';
+import type {
+  AccountState,
+  ContentPackCheckOutput,
+  CredentialCapability,
+  CredentialMeta,
+  DesktopBridge,
+  LocalProcessDiagnostics,
+} from '../../shared/bridge.ts';
+import type { RoleId } from '../../../../../packages/contracts/src/tools.ts';
+
+export type DrawerKind = 'account' | 'vault' | 'diagnostics' | null;
+
+export function Drawers({
+  kind,
+  bridge,
+  onClose,
+  onToast,
+  onRuntimeChanged,
+}: {
+  kind: DrawerKind;
+  bridge: DesktopBridge;
+  onClose: () => void;
+  onToast: (msg: string) => void;
+  onRuntimeChanged: () => void;
+}) {
+  const [account, setAccount] = useState<AccountState | null>(null);
+  const [apiUrl, setApiUrl] = useState('http://127.0.0.1:3100');
+  const [email, setEmail] = useState('student@local.test');
+  const [password, setPassword] = useState('');
+  const [releaseMsg, setReleaseMsg] = useState('');
+  const [packResult, setPackResult] = useState<ContentPackCheckOutput | null>(null);
+  const [fbCategory, setFbCategory] = useState<'question_quality' | 'report_accuracy' | 'audio_quality' | 'agent_behavior' | 'other'>('question_quality');
+  const [fbRating, setFbRating] = useState(5);
+  const [fbMsg, setFbMsg] = useState('');
+
+  const [vaultAvailable, setVaultAvailable] = useState(false);
+  const [creds, setCreds] = useState<CredentialMeta[]>([]);
+  const [credRef, setCredRef] = useState('llm-main');
+  const [credLabel, setCredLabel] = useState('主模型 Key');
+  const [credCap, setCredCap] = useState<CredentialCapability>('llm');
+  const [credSecret, setCredSecret] = useState('');
+
+  const [diag, setDiag] = useState<LocalProcessDiagnostics | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadDrawer = useCallback(async () => {
+    if (kind === 'account') {
+      const res = await bridge.getAccountState();
+      if (res.ok) {
+        setAccount(res.data);
+        setApiUrl(res.data.apiUrl);
+      }
+    } else if (kind === 'vault') {
+      const [avail, list] = await Promise.all([bridge.isVaultAvailable(), bridge.listCredentials()]);
+      if (avail.ok) setVaultAvailable(avail.data.available);
+      if (list.ok) setCreds(list.data);
+    } else if (kind === 'diagnostics') {
+      const res = await bridge.getDiagnostics();
+      if (res.ok) setDiag(res.data);
+    }
+  }, [kind, bridge]);
+
+  useEffect(() => {
+    if (!kind) return;
+    void loadDrawer();
+  }, [kind, loadDrawer]);
+
+  if (!kind) return null;
+
+  const handleSaveApiUrl = async () => {
+    const res = await bridge.setApiUrl(apiUrl);
+    if (!res.ok) onToast(`${res.code}: ${res.message}`);
+    else {
+      onToast(`管理服务地址已更新为 ${res.data.apiUrl}`);
+      await loadDrawer();
+    }
+  };
+
+  const handleCheckHealth = async () => {
+    const res = await bridge.getApiHealth(apiUrl);
+    if (!res.ok) onToast(`${res.code}: ${res.message}`);
+    else onToast(`连接正常：${res.data.service} (${res.data.stage})`);
+  };
+
+  const handleLogin = async () => {
+    if (!password || password.length < 12) {
+      onToast('密码长度须至少 12 位（遵循共享 LoginSchema）。');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await bridge.login({ email, password });
+      setPassword('');
+      if (!res.ok) {
+        onToast(`${res.code}: ${res.message}`);
+        return;
+      }
+      setAccount(res.data);
+      onRuntimeChanged();
+      onToast(`已登录 ${res.data.user?.displayName ?? email}，本地档案已自动隔离切换。`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setBusy(true);
+    try {
+      const res = await bridge.logout();
+      if (res.ok) {
+        setAccount(res.data);
+        onRuntimeChanged();
+        onToast('已退出登录并切回 guest 本地档案。');
+      } else {
+        onToast(`${res.code}: ${res.message}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCheckRelease = async (roleId: RoleId) => {
+    const res = await bridge.getLatestContentRelease(roleId);
+    if (!res.ok) setReleaseMsg(`${roleId}: ${res.code} (${res.message})`);
+    else setReleaseMsg(`${roleId} 最新已发布版本：${res.data.version} (${res.data.contentHash.slice(0, 18)}...)`);
+  };
+
+  const handleVerifyLocalPack = async (roleId: RoleId) => {
+    const res = await bridge.pickAndVerifyContentPack(roleId);
+    if (!res.ok) onToast(`${res.code}: ${res.message}`);
+    else setPackResult(res.data);
+  };
+
+  const handleSubmitFeedback = async () => {
+    const res = await bridge.submitFeedback({
+      category: fbCategory,
+      rating: fbRating,
+      ...(fbMsg.trim() ? { message: fbMsg.trim() } : {}),
+    });
+    if (!res.ok) onToast(`${res.code}: ${res.message}`);
+    else {
+      setFbMsg('');
+      onToast(`反馈已提交（ID: ${res.data.id}），仅最小化产品反馈，不上传面试答案。`);
+    }
+  };
+
+  const handleSaveCred = async () => {
+    if (!credSecret.trim()) {
+      onToast('请输入需要加密保存的密钥。');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await bridge.saveCredential({
+        ref: credRef,
+        label: credLabel,
+        capability: credCap,
+        secret: credSecret,
+      });
+      setCredSecret('');
+      if (!res.ok) {
+        onToast(`${res.code}: ${res.message}`);
+        return;
+      }
+      onToast(`已通过系统 safeStorage 加密保存 ${res.data.ref}（绝不回显明文）。`);
+      await loadDrawer();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteCred = async (ref: string) => {
+    const res = await bridge.deleteCredential(ref);
+    if (res.ok) {
+      onToast(`已删除凭证 ${ref}`);
+      await loadDrawer();
+    }
+  };
+
+  const handleRestartAgent = async () => {
+    setBusy(true);
+    try {
+      const res = await bridge.restartAgent();
+      if (!res.ok) onToast(`${res.code}: ${res.message}`);
+      else {
+        onRuntimeChanged();
+        onToast('本地 Agent 子进程已安全排空并重启。');
+        await loadDrawer();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="micro" style={{ margin: 0 }}>
+            {kind === 'account'
+              ? 'CENTRAL ACCOUNT / CONTENT PACK / FEEDBACK'
+              : kind === 'vault'
+                ? 'WINDOWS DPAPI SAFE STORAGE VAULT'
+                : 'BOUNDED STDIO PROCESS DIAGNOSTICS'}
+          </div>
+          <button type="button" className="util-btn" onClick={onClose}>
+            ✕ 关闭
+          </button>
+        </div>
+
+        {kind === 'account' && (
+          <>
+            <div className="glass">
+              <div className="field">
+                <label htmlFor="apiUrlInput">中央管理服务地址（远程强制 HTTPS，本机允许 HTTP）</label>
+                <input id="apiUrlInput" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <button type="button" className="btn secondary sm" onClick={() => void handleSaveApiUrl()}>
+                  保存地址
+                </button>
+                <button type="button" className="btn secondary sm" onClick={() => void handleCheckHealth()}>
+                  检查 /health
+                </button>
+              </div>
+            </div>
+
+            <div className="glass">
+              <div className="micro">ACCOUNT AUTH (TOKEN 仅存于主进程内存)</div>
+              {account?.connected && account.user ? (
+                <div>
+                  <p className="tip">
+                    当前账号：<strong>{account.user.displayName}</strong> ({account.user.email}) · 角色 {account.user.role}
+                  </p>
+                  <p className="tip" style={{ fontSize: 11 }}>
+                    登录不会自动上传本机面试答案或音频；各账号本地 SQLite 档案严格隔离。
+                  </p>
+                  <button type="button" className="btn danger sm" disabled={busy} onClick={() => void handleLogout()}>
+                    退出登录并切回 guest
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div className="field">
+                    <label htmlFor="accEmail">邮箱</label>
+                    <input id="accEmail" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="accPwd">密码（本地演示学生密码：StudentDev123!）</label>
+                    <input id="accPwd" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  </div>
+                  <button type="button" className="btn sm" disabled={busy} onClick={() => void handleLogin()}>
+                    登录中央账号
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="glass">
+              <div className="micro">CONTENT RELEASES & LOCAL PACK VERIFY</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn secondary sm" onClick={() => void handleCheckRelease('java-backend')}>
+                  查 Java 已发布包
+                </button>
+                <button type="button" className="btn secondary sm" onClick={() => void handleCheckRelease('web-frontend')}>
+                  查 Web 已发布包
+                </button>
+                <button type="button" className="btn sm" onClick={() => void handleVerifyLocalPack('java-backend')}>
+                  选择并校验本地离线包
+                </button>
+              </div>
+              {releaseMsg && <p className="tip">{releaseMsg}</p>}
+              {packResult && !packResult.cancelled && (
+                <p className="tip">
+                  校验结果：{packResult.verified ? '通过' : `拒绝 (${packResult.verification?.failureCode})`} · 兜底保留：
+                  {String(packResult.retainedFallback)}
+                </p>
+              )}
+            </div>
+
+            {account?.connected && (
+              <div className="glass">
+                <div className="micro">MINIMAL PRODUCT FEEDBACK</div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div className="field">
+                    <label htmlFor="fbCat">反馈类别</label>
+                    <select id="fbCat" value={fbCategory} onChange={(e) => setFbCategory(e.target.value as typeof fbCategory)}>
+                      <option value="question_quality">题目质量</option>
+                      <option value="report_accuracy">战报准确度</option>
+                      <option value="audio_quality">语音体验</option>
+                      <option value="agent_behavior">Agent 追问表现</option>
+                      <option value="other">其他建议</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fbRate">评分 (1–5)</label>
+                    <input
+                      id="fbRate"
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={fbRating}
+                      onChange={(e) => setFbRating(Math.max(1, Math.min(5, Number(e.target.value) || 5)))}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fbText">意见说明</label>
+                    <textarea id="fbText" rows={2} value={fbMsg} onChange={(e) => setFbMsg(e.target.value)} />
+                  </div>
+                  <button type="button" className="btn sm" onClick={() => void handleSubmitFeedback()}>
+                    提交产品反馈
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {kind === 'vault' && (
+          <>
+            <div className="glass">
+              <p className="tip">
+                系统加密状态：<strong>{vaultAvailable ? '已启用 (Electron safeStorage / Windows DPAPI)' : '不可用'}</strong>
+              </p>
+              <p className="tip" style={{ fontSize: 12 }}>
+                API Key 由 Electron 主进程加密落盘并经私有 stdio 凭证帧按需提供，绝不写入安装包、.env、SQLite 或回传给渲染进程。
+              </p>
+            </div>
+            <div className="glass" style={{ display: 'grid', gap: 8 }}>
+              <div className="field">
+                <label htmlFor="cRef">引用标识 (credentialRef)</label>
+                <input id="cRef" value={credRef} onChange={(e) => setCredRef(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="cLabel">显示备注</label>
+                <input id="cLabel" value={credLabel} onChange={(e) => setCredLabel(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="cCap">适用能力</label>
+                <select id="cCap" value={credCap} onChange={(e) => setCredCap(e.target.value as CredentialCapability)}>
+                  <option value="llm">LLM 大模型</option>
+                  <option value="asr">ASR 语音转写</option>
+                  <option value="tts">TTS 语音播报</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="cSec">密钥明文（保存后立即清空，绝不回显）</label>
+                <input id="cSec" type="password" value={credSecret} onChange={(e) => setCredSecret(e.target.value)} />
+              </div>
+              <button type="button" className="btn sm" disabled={busy || !vaultAvailable} onClick={() => void handleSaveCred()}>
+                加密保存至系统凭证库
+              </button>
+            </div>
+            <div className="glass">
+              <div className="micro">SAVED CREDENTIAL REFERENCES ({creds.length})</div>
+              {creds.length === 0 ? (
+                <p className="tip">尚未保存任何凭证。</p>
+              ) : (
+                creds.map((c) => (
+                  <div key={c.ref} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #69fff022' }}>
+                    <div>
+                      <strong>{c.label}</strong> ({c.ref}) · [{c.capability.toUpperCase()}]
+                    </div>
+                    <button type="button" className="btn danger sm" onClick={() => void handleDeleteCred(c.ref)}>
+                      删除
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        )}
+
+        {kind === 'diagnostics' && (
+          <>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn secondary sm" disabled={busy} onClick={() => void loadDrawer()}>
+                刷新诊断快照
+              </button>
+              <button type="button" className="btn sm" disabled={busy} onClick={() => void handleRestartAgent()}>
+                优雅排空并重启 Agent
+              </button>
+            </div>
+            <div className="glass">
+              <p className="tip" style={{ fontSize: 12 }}>
+                仅保留最近 64 条脱敏白名单阶段事件（不含答案、路径、凭证或模型输出）。丢弃计数：{diag?.discarded ?? 0}
+              </p>
+              <div style={{ fontFamily: 'Consolas, monospace', fontSize: 11, maxHeight: 460, overflowY: 'auto' }}>
+                {(diag?.events ?? []).length === 0 ? (
+                  <div className="tip">暂无诊断事件。</div>
+                ) : (
+                  (diag?.events ?? []).map((ev) => (
+                    <div key={`${ev.source}-${ev.seq}`} style={{ padding: '4px 0', borderBottom: '1px solid #69fff018' }}>
+                      #{ev.seq} [{ev.source}/{ev.stage}] <strong>{ev.code}</strong>
+                      {ev.method ? ` · ${ev.method}` : ''}
+                      {ev.failureCode ? ` · fail=${ev.failureCode}` : ''}
+                      {ev.exitCode !== undefined && ev.exitCode !== null ? ` · exit=${ev.exitCode}` : ''} (+{ev.elapsedMs}ms)
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

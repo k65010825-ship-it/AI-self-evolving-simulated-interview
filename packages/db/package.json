@@ -6,11 +6,12 @@
   "exports": {
     ".": "./src/schema.ts",
     "./schema": "./src/schema.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./management": "./src/repositories/management.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "bun --no-env-file src/migrate.ts",
     "db:check": "drizzle-kit check"
   },
   "dependencies": {

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 学生桌面面试、报告、记忆、任务与预算 | [本地 stdio RPC](local-runtime-api.md)，实现和源 schema 在 feature/agent；主进程用 `@interview/local-agent-client` | 前端接主进程，Agent 提供运行时，后端接本地业务规则 |
 | 学生录音、转写确认与题目播报 | 同一本地协议及[语音 schema](local-speech-schemas.json)；物理设备/安装需单独验收 | 前端采集/播放，Agent 校验/供应商适配 |
-| 账号、管理查询/审核、知识分发、授权回传、评测任务 | 管理 HTTPS API；下方是待定义资源，尚无完整可用契约 | 后端定义共享 contracts，前端据此接管理 Web |
+| 账号、管理查询/审核、知识分发、授权回传、评测任务 | [管理 HTTPS API](management-api.md) 与[管理 OpenAPI](management-openapi.yaml)；账号、审核、内容包、只读监控、评测集与受控实验已实现，正式策略发布仍为 501 | 后端维护 contracts/实现，前端据此接管理 Web |
 | 旧 HTTP 面试/Agent 服务 | master 保留[历史 OpenAPI](openapi.yaml)，旧试点实现在 feature/agent | 仅回归，不继续作为新客户端主流程 |
 
 管理 API 不承担新客户端正式会话的创建/答题/提交。服务器不能直接读取用户 SQLite；本地持久事件也不通过云端 SSE 续订。账号登录、供应商凭证授权、数据回传同意是三个独立动作。
@@ -27,7 +27,7 @@
 
 ## 3. 管理 API 待定义资源
 
-以下为设计清单，**没有冻结路径或字段，不是已实现路由**：
+后端已提交的实现、鉴权、CAS/幂等与未实现边界见[管理 HTTP API](management-api.md)，机器可读契约为[管理 OpenAPI](management-openapi.yaml)。下表保留资源级设计范围；未列入实现文档的路径不视为可用，正式发布/回退固定返回 501：
 
 | 资源 | 必须说明的契约 |
 | --- | --- |
@@ -39,7 +39,7 @@
 | 实验创建/运行/取消/查询/逐例结果 | 管理权限、冻结数据集/配置、单独预算、任务终态、失败与审计 |
 | 将来正式发布/回退 | 权限、版本 CAS、幂等、事务审计、客户端安装/采用分别记录；未验收保持 not_published |
 
-具体接口须由后端提交版本化 schema 和错误/鉴权示例。未实现明确返回未实现，不能用 mock 成功冒充交付。管理鉴权只在受信 API，网页隐藏按钮不能代替服务端检查。
+已实现路径、版本化 schema、错误/鉴权示例与时间/分页格式见[管理 HTTP API](management-api.md)。未实现明确返回未实现，不能用 mock 成功冒充交付。管理鉴权只在受信 API，网页隐藏按钮不能代替服务端检查。
 
 ## 4. 提示接口待定义约束
 
@@ -56,4 +56,4 @@
 - 本地 operationId 标识业务幂等，jobId 标识异步任务，request.id 只关联一次 RPC；HTTP requestId 和幂等键另行定义，不能混用。
 - 受理不是完成，以任务终态和正式快照判断；完成不等于策略已发布或客户端已采用。
 - 过期 revision、取消/旧任务、同 ID 异内容应拒绝，不覆盖新状态。错误不返回 Key、供应商原文、堆栈或原始用户数据。
-- 新管理 HTTP 统一错误格式、分页/时间格式及 OpenAPI 生成由后端设计；不能直接沿用旧学生试点字段。所有权见[架构](architecture.md)，分工见[协作](collaboration.md)。
+- 新管理 HTTP 使用 `application/problem+json`、`cursor/limit` 与 ISO-8601 时间，OpenAPI 由 `bun run openapi:generate` 生成；不能直接沿用旧学生试点字段。所有权见[架构](architecture.md)，分工见[协作](collaboration.md)。

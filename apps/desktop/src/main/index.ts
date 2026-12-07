@@ -1,40 +1,146 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { writeFileSync } from 'node:fs';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HealthSchema, type HealthResult } from '../shared/bridge.ts';
+import { CredentialVault, createElectronVaultCipher } from './credential-vault.ts';
+import { ManagementClient } from './management-client.ts';
+import { SidecarManager } from './sidecar-manager.ts';
+import { createDesktopHandlers, registerDesktopIpc } from './ipc.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-let window: BrowserWindow | undefined;
-const endpoint = new URL(process.env.INTERVIEW_API_URL ?? 'http://127.0.0.1:3100');
-if (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(endpoint.hostname)))
-  throw new Error('Remote API must use HTTPS.');
-function trusted(event: Electron.IpcMainInvokeEvent) {
-  if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame)
+let mainWindow: BrowserWindow | undefined;
+let quitDrained = false;
+let unsubscribeSidecarEvents: (() => void) | undefined;
+
+if (process.env.INTERVIEW_USER_DATA_DIR) {
+  app.setPath('userData', process.env.INTERVIEW_USER_DATA_DIR);
+}
+
+const singleInstance = app.requestSingleInstanceLock();
+if (!singleInstance) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
+function assertTrusted(rawEvent: unknown): void {
+  const event = rawEvent as Electron.IpcMainInvokeEvent;
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
     throw new Error('IPC sender is not the application main frame.');
+  }
 }
-ipcMain.handle('app:version', (event) => { trusted(event); return app.getVersion(); });
-ipcMain.handle('api:health', async (event): Promise<HealthResult> => {
-  trusted(event);
-  try {
-    const response = await fetch(new URL('/health', endpoint), { signal: AbortSignal.timeout(5000), redirect: 'error' });
-    if (!response.ok) return { ok: false, message: '服务端暂不可用。' };
-    const parsed = HealthSchema.safeParse(await response.json());
-    return parsed.success ? { ok: true, data: parsed.data } : { ok: false, message: '服务端协议不兼容。' };
-  } catch { return { ok: false, message: '无法连接服务端，请检查连接。' }; }
+
+const vault = new CredentialVault(join(app.getPath('userData'), 'vault'), createElectronVaultCipher(safeStorage));
+const sidecar = new SidecarManager({
+  userDataDir: app.getPath('userData'),
+  resourcesPath: process.resourcesPath,
+  resolveCredential: (request) => vault.resolveCredential(request),
 });
+const api = new ManagementClient(process.env.INTERVIEW_API_URL ?? 'http://127.0.0.1:3100');
+
+const handlers = createDesktopHandlers({
+  getVersion: () => app.getVersion(),
+  sidecar,
+  vault,
+  api,
+  pickDirectory: async () => {
+    const dialogOpts = {
+      title: '选择本地离线内容包目录',
+      properties: ['openDirectory'] as ('openDirectory')[],
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, dialogOpts)
+      : await dialog.showOpenDialog(dialogOpts);
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return result.filePaths[0] ?? null;
+  },
+});
+
+unsubscribeSidecarEvents = registerDesktopIpc(ipcMain, assertTrusted, handlers, sidecar, (event) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('interview:job-event', event);
+  }
+});
+
 function createWindow() {
-  window = new BrowserWindow({ width: 1080, height: 760, webPreferences: {
-    preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false,
-  } });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', (event) => event.preventDefault());
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  window.webContents.session.setPermissionCheckHandler(() => false);
-  window.on('closed', () => { window = undefined; });
-  void window.loadFile(join(here, 'renderer', 'index.html'));
+  mainWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 1024,
+    minHeight: 680,
+    backgroundColor: '#06142d',
+    show: process.env.INTERVIEW_SMOKE_TEST !== '1',
+    webPreferences: {
+      preload: join(here, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+  mainWindow.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    const requestingUrl = details.requestingUrl ?? '';
+    const allowedOrigin = requestingUrl.startsWith('file://');
+    callback(permission === 'media' && allowedOrigin);
+  });
+  mainWindow.webContents.session.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
+    return permission === 'media' && requestingOrigin === 'file://';
+  });
+
+  if (process.env.INTERVIEW_SMOKE_TEST === '1') {
+    mainWindow.webContents.once('did-finish-load', () => {
+      void (async () => {
+        const status = await handlers.getRuntimeStatus();
+        const roles = await handlers.listRoles();
+        const summary = {
+          ok: status.ok && roles.ok,
+          profileSchemaVersion: status.ok ? status.data.profileSchemaVersion : null,
+          sidecarMode: status.ok ? status.data.sidecarMode : null,
+          capabilities: status.ok ? status.data.capabilities : [],
+          rolesCount: roles.ok ? roles.data.length : 0,
+        };
+        const outPath = process.env.INTERVIEW_SMOKE_OUT;
+        if (outPath) {
+          writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
+        }
+        console.log('SMOKE_OK ' + JSON.stringify(summary));
+        app.quit();
+      })();
+    });
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = undefined;
+  });
+  void mainWindow.loadFile(join(here, 'renderer', 'index.html'));
 }
-void app.whenReady().then(() => {
-  createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+
+app.on('before-quit', (event) => {
+  if (quitDrained) return;
+  event.preventDefault();
+  quitDrained = true;
+  unsubscribeSidecarEvents?.();
+  unsubscribeSidecarEvents = undefined;
+  void sidecar.close().finally(() => {
+    app.quit();
+  });
 });
-app.on('window-all-closed', () => app.quit());
+
+void app.whenReady().then(() => {
+  if (!singleInstance) return;
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
