@@ -8,10 +8,12 @@ import type { RoleId } from '../../../../../packages/contracts/src/tools.ts';
 export function LabPanel({
   active,
   bridge,
+  auditMode,
   onToast,
 }: {
   active: boolean;
   bridge: DesktopBridge;
+  auditMode: boolean;
   onToast: (msg: string) => void;
 }) {
   const [roleId, setRoleId] = useState<RoleId>('java-backend');
@@ -104,7 +106,9 @@ export function LabPanel({
       <div className="page-head">
         <div className="over">SYSTEM EVOLUTION / LOCAL EXPERIMENTS v1</div>
         <h1>进化实验室</h1>
-        <div className="sub">受控离线策略反思与单参数实验评估（deploymentStatus 始终保持 not_published，绝不冒充已上线）</div>
+        <div className="sub">
+          AI 自进化核心工坊：对每场面试追问覆盖率与重复率生成反思，支持受控单参数对比与回退（策略发布状态始终保留为未上线）
+        </div>
       </div>
 
       <div className="detail">
@@ -129,15 +133,15 @@ export function LabPanel({
           <div className="stat-row">
             <div className="stat">
               <strong>{reviewedCount}</strong>
-              <p>当前岗过审题库数 (reviewedCount)</p>
+              <p>已过审发布题数</p>
             </div>
             <div className="stat">
               <strong>{draftCount}</strong>
-              <p>本地内置草案题数 (draftCount)</p>
+              <p>本地内置待审草案题数</p>
             </div>
             <div className="stat">
-              <strong style={{ fontSize: 22 }}>{expStatus?.deploymentStatus ?? 'not_published'}</strong>
-              <p>正式发布状态（校准门槛 ≥ {reflections?.calibration.minimumPairs ?? 8} 对 / ≥ {reflections?.calibration.minimumStudents ?? 2} 生）</p>
+              <strong style={{ fontSize: 22 }}>{auditMode ? expStatus?.deploymentStatus ?? 'not_published' : '未正式上线'}</strong>
+              <p>跨学生校准门槛 ≥ {reflections?.calibration.minimumPairs ?? 8} 对 / ≥ {reflections?.calibration.minimumStudents ?? 2} 生</p>
             </div>
           </div>
 
@@ -164,7 +168,8 @@ export function LabPanel({
               {expStatus.experiments.map((e) => (
                 <div key={e.experimentId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid #69fff022' }}>
                   <div>
-                    <strong>{e.experimentId}</strong> · active={e.activePolicyId} · baseline={e.initialPolicyId} · ver={e.registryVersion}
+                    <strong>{e.experimentId}</strong> · active={e.activePolicyId} · baseline={e.initialPolicyId}
+                    {auditMode ? ` · ver=${e.registryVersion}` : ''}
                   </div>
                   <button
                     type="button"
@@ -182,10 +187,10 @@ export function LabPanel({
           {(reflections?.items ?? []).map((item) => (
             <div key={item.sessionId} className="report-line">
               <strong>
-                反思 · {item.sessionId} · 策略 {item.policyVersion} ({item.evidenceMode})
+                反思 · {auditMode ? item.sessionId : item.sessionId.slice(0, 12)} · 策略 {item.policyVersion} ({item.evidenceMode})
               </strong>
               <div className="tip" style={{ fontSize: 12 }}>
-                覆盖率 {(item.metrics.skillCoverage.value ?? 0) * 100}% ({item.metrics.skillCoverage.numerator}/{item.metrics.skillCoverage.denominator}) · 重复率{' '}
+                技能覆盖 {(item.metrics.skillCoverage.value ?? 0) * 100}% ({item.metrics.skillCoverage.numerator}/{item.metrics.skillCoverage.denominator}) · 重复率{' '}
                 {(item.metrics.repeatRate.value ?? 0) * 100}% · 发现项：{item.findings.map((f) => `${f.code}(${f.count})`).join(' / ') || '无'}
               </div>
             </div>

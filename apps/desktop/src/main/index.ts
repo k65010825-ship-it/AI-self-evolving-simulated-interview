@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CredentialVault, createElectronVaultCipher } from './credential-vault.ts';
 import { ManagementClient } from './management-client.ts';
+import { RpgMetaStore } from './rpg-meta-store.ts';
 import { SidecarManager } from './sidecar-manager.ts';
 import { createDesktopHandlers, registerDesktopIpc } from './ipc.ts';
 
@@ -36,6 +37,7 @@ function assertTrusted(rawEvent: unknown): void {
 }
 
 const vault = new CredentialVault(join(app.getPath('userData'), 'vault'), createElectronVaultCipher(safeStorage));
+const rpgMeta = new RpgMetaStore(app.getPath('userData'));
 const sidecar = new SidecarManager({
   userDataDir: app.getPath('userData'),
   resourcesPath: process.resourcesPath,
@@ -48,6 +50,7 @@ const handlers = createDesktopHandlers({
   sidecar,
   vault,
   api,
+  rpgMeta,
   pickDirectory: async () => {
     const dialogOpts = {
       title: '选择本地离线内容包目录',
@@ -99,12 +102,35 @@ function createWindow() {
       void (async () => {
         const status = await handlers.getRuntimeStatus();
         const roles = await handlers.listRoles();
+        const heroProbe = (await mainWindow?.webContents
+          .executeJavaScript(
+            `new Promise((resolve) => {
+              requestAnimationFrame(() => {
+                setTimeout(() => {
+                  const img = document.querySelector('#home .hero img');
+                  if (!img) return resolve({ found: false, complete: false, naturalWidth: 0, naturalHeight: 0 });
+                  if (img.complete) return resolve({ found: true, complete: true, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+                  img.addEventListener('load', () => resolve({ found: true, complete: true, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight }), { once: true });
+                  img.addEventListener('error', () => resolve({ found: true, complete: true, naturalWidth: 0, naturalHeight: 0 }), { once: true });
+                }, 220);
+              });
+            })`,
+          )
+          .catch(() => ({ found: false, complete: false, naturalWidth: 0, naturalHeight: 0 }))) as {
+          found: boolean;
+          complete: boolean;
+          naturalWidth: number;
+          naturalHeight: number;
+        };
+        const heroImageLoaded = Boolean(heroProbe.found && heroProbe.complete && heroProbe.naturalWidth > 0);
         const summary = {
-          ok: status.ok && roles.ok,
+          ok: status.ok && roles.ok && heroImageLoaded,
           profileSchemaVersion: status.ok ? status.data.profileSchemaVersion : null,
           sidecarMode: status.ok ? status.data.sidecarMode : null,
           capabilities: status.ok ? status.data.capabilities : [],
           rolesCount: roles.ok ? roles.data.length : 0,
+          heroImageLoaded,
+          heroNaturalWidth: heroProbe.naturalWidth,
         };
         const outPath = process.env.INTERVIEW_SMOKE_OUT;
         if (outPath) {

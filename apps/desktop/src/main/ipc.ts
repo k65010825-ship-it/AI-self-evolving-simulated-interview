@@ -18,6 +18,7 @@ import { resolvePinnedCatalog } from '../../../agent/src/knowledge/catalog.ts';
 import { loadVerifiedContentPack } from '../../../agent/src/knowledge/verify-content-pack.ts';
 import { CredentialVault, VaultError } from './credential-vault.ts';
 import { ManagementClient, ManagementClientError } from './management-client.ts';
+import { RpgMetaError, RpgMetaStore } from './rpg-meta-store.ts';
 import type { SidecarManager } from './sidecar-manager.ts';
 import type {
   BridgeError,
@@ -69,7 +70,7 @@ function toBridgeError(error: unknown): BridgeError {
       ...(error.diagnostic ? { diagnostic: error.diagnostic } : {}),
     };
   }
-  if (error instanceof VaultError || error instanceof ManagementClientError) {
+  if (error instanceof VaultError || error instanceof ManagementClientError || error instanceof RpgMetaError) {
     return {
       ok: false,
       code: error.code,
@@ -105,6 +106,7 @@ export interface DesktopHandlerDeps {
   sidecar: SidecarManager;
   vault: CredentialVault;
   api: ManagementClient;
+  rpgMeta: RpgMetaStore;
   pickDirectory: () => Promise<string | null>;
 }
 
@@ -466,6 +468,15 @@ export function createDesktopHandlers(deps: DesktopHandlerDeps): Omit<DesktopBri
           verification: res.verification,
         };
       }),
+
+    getRpgMeta: () => wrap(() => deps.rpgMeta.read(deps.sidecar.getAccountKey())),
+    updateRpgPrefs: (patch) => wrap(() => deps.rpgMeta.updatePrefs(deps.sidecar.getAccountKey(), patch)),
+    tagSession: (sessionId, tag) => wrap(() => deps.rpgMeta.tagSession(deps.sidecar.getAccountKey(), sessionId, tag)),
+    grantCoins: (input) => wrap(() => deps.rpgMeta.grantCoins(deps.sidecar.getAccountKey(), input)),
+    redeemCoins: (input) => wrap(async () => {
+      const res = await deps.rpgMeta.redeemCoins(deps.sidecar.getAccountKey(), input);
+      return { meta: res.meta, replayed: res.replayed, order: res.order };
+    }),
   };
 }
 

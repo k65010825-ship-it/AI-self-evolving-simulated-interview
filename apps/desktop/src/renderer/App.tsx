@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DesktopRuntimeStatus } from '../shared/bridge.ts';
+import type { DesktopBridge, DesktopRuntimeStatus, LocalLearningStatusView, LocalSessionView, RpgMeta } from '../shared/bridge.ts';
+import { createDefaultRpgMeta } from '../shared/rpg.ts';
 import type { RoleId } from '../../../../packages/contracts/src/tools.ts';
+import type { LocalProfileView } from '../../../../packages/contracts/src/local-presentation.ts';
 import { mountAbyssEffects } from './lib/effects.ts';
 import { createBrowserPreviewBridge } from './lib/preview-fallback.ts';
+import { createDemoShowcaseBridge } from './lib/demo-showcase.ts';
+import {
+  collectEligibleCoinGrants,
+  computeStreakDays,
+  deriveAchievements,
+  deriveRankTier,
+  getTitles,
+  type RpgEvidenceInput,
+} from './lib/rpg-engine.ts';
+import { sfx } from './lib/sfx.ts';
 import { HomePanel, type ViewId } from './components/HomePanel.tsx';
 import { RolesPanel } from './components/RolesPanel.tsx';
 import { TrialPanel } from './components/TrialPanel.tsx';
@@ -11,11 +23,18 @@ import { HistoryPanel } from './components/HistoryPanel.tsx';
 import { GrowthPanel } from './components/GrowthPanel.tsx';
 import { TasksPanel } from './components/TasksPanel.tsx';
 import { LabPanel } from './components/LabPanel.tsx';
+import { CodexPanel } from './components/CodexPanel.tsx';
+import { ArenaPanel } from './components/ArenaPanel.tsx';
+import { TrophyPanel } from './components/TrophyPanel.tsx';
 import { Drawers, type DrawerKind } from './components/Drawers.tsx';
 
 export function App() {
   const isElectron = Boolean(window.interview);
-  const bridge = useMemo(() => window.interview ?? createBrowserPreviewBridge(), []);
+  const realBridge = useMemo<DesktopBridge>(() => window.interview ?? createBrowserPreviewBridge(), []);
+  const demoBridge = useMemo<DesktopBridge>(() => createDemoShowcaseBridge(realBridge), [realBridge]);
+
+  const [demoMode, setDemoMode] = useState(false);
+  const activeBridge = demoMode ? demoBridge : realBridge;
 
   const [view, setView] = useState<ViewId>('home');
   const [wiping, setWiping] = useState(false);
@@ -24,6 +43,10 @@ export function App() {
   const [tasksRoleId, setTasksRoleId] = useState<RoleId>('java-backend');
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<DesktopRuntimeStatus | null>(null);
+  const [rpgMeta, setRpgMeta] = useState<RpgMeta>(() => createDefaultRpgMeta());
+  const [sessionsSnapshot, setSessionsSnapshot] = useState<LocalSessionView[]>([]);
+  const [profilesSnapshot, setProfilesSnapshot] = useState<Partial<Record<RoleId, LocalProfileView>>>({});
+  const [learningSnapshot, setLearningSnapshot] = useState<Partial<Record<RoleId, LocalLearningStatusView>>>({});
   const [toastMsg, setToastMsg] = useState('');
   const [toastOpen, setToastOpen] = useState(false);
 
@@ -36,22 +59,105 @@ export function App() {
     setToastMsg(message);
     setToastOpen(true);
     if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastOpen(false), 3200);
+    toastTimerRef.current = window.setTimeout(() => setToastOpen(false), 3400);
   }, []);
 
-  const refreshRuntime = useCallback(() => {
-    void bridge.getRuntimeStatus().then((res) => {
-      if (res.ok) setRuntimeStatus(res.data);
-      else toast(`${res.code}: ${res.message}`);
-    });
-  }, [bridge, toast]);
+  const syncAllRpgEvidence = useCallback(
+    async (b: DesktopBridge, allowMintCoins: boolean) => {
+      const [rtRes, metaRes, sesRes, jProfRes, wProfRes, jLearnRes, wLearnRes] = await Promise.all([
+        b.getRuntimeStatus(),
+        b.getRpgMeta(),
+        b.listSessions({ limit: 50 }),
+        b.getProfile({ roleId: 'java-backend', offset: 0, limit: 20 }),
+        b.getProfile({ roleId: 'web-frontend', offset: 0, limit: 20 }),
+        b.getLearningStatus('java-backend'),
+        b.getLearningStatus('web-frontend'),
+      ]);
+
+      if (rtRes.ok) setRuntimeStatus(rtRes.data);
+      let nextMeta = metaRes.ok ? metaRes.data : createDefaultRpgMeta();
+      const sessions = sesRes.ok ? sesRes.data : [];
+      setSessionsSnapshot(sessions);
+      const nextProfiles: Partial<Record<RoleId, LocalProfileView>> = {
+        ...(jProfRes.ok ? { 'java-backend': jProfRes.data } : {}),
+        ...(wProfRes.ok ? { 'web-frontend': wProfRes.data } : {}),
+      };
+      setProfilesSnapshot(nextProfiles);
+      const nextLearning: Partial<Record<RoleId, LocalLearningStatusView>> = {
+        ...(jLearnRes.ok ? { 'java-backend': jLearnRes.data } : {}),
+        ...(wLearnRes.ok ? { 'web-frontend': wLearnRes.data } : {}),
+      };
+      setLearningSnapshot(nextLearning);
+
+      if (allowMintCoins && metaRes.ok) {
+        const assignmentRows = [
+          ...(jLearnRes.ok && jLearnRes.data.available ? jLearnRes.data.assignments : []),
+          ...(wLearnRes.ok && wLearnRes.data.available ? wLearnRes.data.assignments : []),
+        ].map((a) => ({
+          assignmentId: a.assignmentId,
+          status: a.summary.status,
+          updatedAt: a.summary.verifiedCompleteAt ?? Date.now(),
+        }));
+        const pendingGrants = collectEligibleCoinGrants(sessions, nextMeta, assignmentRows);
+        for (const g of pendingGrants) {
+          const gRes = await b.grantCoins(g);
+          if (gRes.ok) {
+            nextMeta = gRes.data.meta;
+            if (gRes.data.credited > 0) {
+              sfx.coin();
+              toast(`获得 +${gRes.data.credited} 试炼币：${g.reason}`);
+            }
+          }
+        }
+      }
+
+      sfx.setEnabled(nextMeta.sfxEnabled);
+      setRpgMeta(nextMeta);
+    },
+    [toast],
+  );
 
   useEffect(() => {
-    refreshRuntime();
+    void syncAllRpgEvidence(activeBridge, !demoMode);
     return () => {
       if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
     };
-  }, [refreshRuntime]);
+  }, [activeBridge, demoMode, syncAllRpgEvidence]);
+
+  const evidence: RpgEvidenceInput = useMemo(
+    () => ({
+      sessions: sessionsSnapshot,
+      profiles: profilesSnapshot,
+      learningStatus: learningSnapshot,
+      rpgMeta,
+    }),
+    [sessionsSnapshot, profilesSnapshot, learningSnapshot, rpgMeta],
+  );
+
+  const achievements = useMemo(() => deriveAchievements(evidence), [evidence]);
+  const titles = useMemo(() => getTitles(achievements), [achievements]);
+  const userTier = useMemo(() => deriveRankTier(evidence), [evidence]);
+  const streakDays = useMemo(() => computeStreakDays(sessionsSnapshot), [sessionsSnapshot]);
+  const equippedTitleName = titles.find((t) => t.id === rpgMeta.equippedTitleId && t.unlocked)?.name ?? titles[0]!.name;
+
+  const javaLevel = learningSnapshot['java-backend']?.available ? learningSnapshot['java-backend'].xp.level : 1;
+  const webLevel = learningSnapshot['web-frontend']?.available ? learningSnapshot['web-frontend'].xp.level : 1;
+  const displayLevel = Math.max(javaLevel, webLevel);
+
+  // Detect newly unlocked achievements outside DEMO mode
+  useEffect(() => {
+    if (demoMode) return;
+    const newlyUnlocked = achievements.filter((a) => a.unlocked && !rpgMeta.seenAchievements.includes(a.id));
+    if (newlyUnlocked.length > 0) {
+      sfx.trophy();
+      toast(`★ 解锁新成就「${newlyUnlocked[0]!.title}」：${newlyUnlocked[0]!.rewardHint}`);
+      void realBridge
+        .updateRpgPrefs({ markAchievementsSeen: newlyUnlocked.map((a) => a.id) })
+        .then((res) => {
+          if (res.ok) setRpgMeta(res.data);
+        });
+    }
+  }, [achievements, demoMode, realBridge, rpgMeta.seenAchievements, toast]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -61,6 +167,7 @@ export function App() {
 
   const navigate = useCallback((next: ViewId) => {
     if (next === viewRef.current) return;
+    sfx.wipe();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setView(next);
       return;
@@ -84,6 +191,35 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [drawer, navigate]);
+
+  const handleToggleSfx = async () => {
+    const nextVal = !rpgMeta.sfxEnabled;
+    sfx.setEnabled(nextVal);
+    if (nextVal) sfx.confirm();
+    const res = await activeBridge.updateRpgPrefs({ sfxEnabled: nextVal });
+    if (res.ok) setRpgMeta(res.data);
+    toast(nextVal ? '已开启赛博交互音效' : '已静音界面音效');
+  };
+
+  const handleToggleAudit = async () => {
+    const nextVal = !rpgMeta.auditMode;
+    const res = await activeBridge.updateRpgPrefs({ auditMode: nextVal });
+    if (res.ok) setRpgMeta(res.data);
+    toast(nextVal ? '已开启「审计透视」：显示 operationId / UTF-16 坐标与契约状态' : '已切回简洁游戏化文案视图');
+  };
+
+  const handleToggleDemo = () => {
+    const nextDemo = !demoMode;
+    setActiveSessionId(null);
+    setActiveReportId(null);
+    setDemoMode(nextDemo);
+    sfx.confirm();
+    toast(
+      nextDemo
+        ? '已进入「只读模拟演示视角 (DEMO)」：不会写入真实 SQLite，可一键预览全部满血图鉴与雷达。'
+        : '已退出演示视角，恢复本地真实账号档案。',
+    );
+  };
 
   return (
     <div className="viewport">
@@ -125,7 +261,9 @@ export function App() {
 
       <div className="top-utility">
         <div className="tiny-meta">
-          {!isElectron ? (
+          {demoMode ? (
+            <span className="status-chip warn">模拟演示数据 (DEMO) · 只读隔离 · 非真实成绩</span>
+          ) : !isElectron ? (
             <span className="status-chip warn">浏览器视觉预览模式 · 未连接 Electron 与本地 SQLite</span>
           ) : runtimeStatus?.connected ? (
             <span className="status-chip live">
@@ -134,9 +272,18 @@ export function App() {
           ) : (
             <span className="status-chip warn">LOCAL AGENT 初始化中...</span>
           )}
-          <span className="status-chip">not_published · 0 reviewed</span>
+          <span className="status-chip">{rpgMeta.auditMode ? 'not_published · 0 reviewed' : '未发布 · 草案题库'}</span>
         </div>
         <div className="util-buttons">
+          <button type="button" className={`util-btn${demoMode ? ' active' : ''}`} onClick={handleToggleDemo}>
+            {demoMode ? '退出 DEMO 视角' : 'DEMO 演示视角'}
+          </button>
+          <button type="button" className={`util-btn${rpgMeta.auditMode ? ' active' : ''}`} onClick={() => void handleToggleAudit()}>
+            {rpgMeta.auditMode ? '审计透视: 开' : '审计透视'}
+          </button>
+          <button type="button" className={`util-btn${rpgMeta.sfxEnabled ? '' : ' active'}`} onClick={() => void handleToggleSfx()}>
+            {rpgMeta.sfxEnabled ? '🔊 音效' : '🔇 静音'}
+          </button>
           <button type="button" className="util-btn" onClick={() => setDrawer('account')}>
             账号 / 内容包
           </button>
@@ -152,10 +299,22 @@ export function App() {
       <div className="intro" aria-hidden="true" />
       <div className={`page-wipe${wiping ? ' play' : ''}`} aria-hidden="true" />
 
-      <HomePanel active={view === 'home'} runtimeStatus={runtimeStatus} onNavigate={navigate} />
+      <HomePanel
+        active={view === 'home'}
+        runtimeStatus={runtimeStatus}
+        rpgMeta={rpgMeta}
+        equippedTitleName={equippedTitleName}
+        level={displayLevel}
+        streakDays={streakDays}
+        onNavigate={navigate}
+      />
       <RolesPanel
         active={view === 'roles'}
-        bridge={bridge}
+        bridge={activeBridge}
+        evidence={evidence}
+        rpgMeta={rpgMeta}
+        auditMode={rpgMeta.auditMode}
+        onMetaUpdated={setRpgMeta}
         onToast={toast}
         onOpenVault={() => setDrawer('vault')}
         onSessionReady={(sid) => {
@@ -165,26 +324,37 @@ export function App() {
       />
       <TrialPanel
         active={view === 'trial'}
-        bridge={bridge}
+        bridge={activeBridge}
         sessionId={activeSessionId}
+        rpgMeta={rpgMeta}
+        auditMode={rpgMeta.auditMode}
         onToast={toast}
         onGoRoles={() => navigate('roles')}
         onCompleted={(sid) => {
           setActiveReportId(sid);
+          void syncAllRpgEvidence(activeBridge, !demoMode);
           navigate('report');
         }}
       />
       <ReportPanel
         active={view === 'report'}
-        bridge={bridge}
+        bridge={activeBridge}
         sessionId={activeReportId}
+        rpgMeta={rpgMeta}
+        equippedTitleName={equippedTitleName}
+        auditMode={rpgMeta.auditMode}
         onToast={toast}
         onRestartRoles={() => navigate('roles')}
-        onCreateTaskFromReport={() => navigate('tasks')}
+        onCreateTaskFromReport={(rid) => {
+          if (rid) setTasksRoleId(rid);
+          navigate('tasks');
+        }}
       />
       <HistoryPanel
         active={view === 'history'}
-        bridge={bridge}
+        bridge={activeBridge}
+        rpgMeta={rpgMeta}
+        auditMode={rpgMeta.auditMode}
         onToast={toast}
         onOpenReport={(sid) => {
           setActiveReportId(sid);
@@ -197,15 +367,63 @@ export function App() {
       />
       <GrowthPanel
         active={view === 'growth'}
-        bridge={bridge}
+        bridge={activeBridge}
+        rpgMeta={rpgMeta}
+        evidence={evidence}
+        auditMode={rpgMeta.auditMode}
         onToast={toast}
         onGoTasks={(rid) => {
           setTasksRoleId(rid);
           navigate('tasks');
         }}
       />
-      <TasksPanel active={view === 'tasks'} bridge={bridge} initialRoleId={tasksRoleId} onToast={toast} />
-      <LabPanel active={view === 'lab'} bridge={bridge} onToast={toast} />
+      <TasksPanel
+        active={view === 'tasks'}
+        bridge={activeBridge}
+        initialRoleId={tasksRoleId}
+        rpgMeta={rpgMeta}
+        auditMode={rpgMeta.auditMode}
+        onMetaUpdated={setRpgMeta}
+        onToast={toast}
+        onSessionStarted={(sid) => {
+          setActiveSessionId(sid);
+          navigate('trial');
+        }}
+      />
+      <LabPanel active={view === 'lab'} bridge={activeBridge} auditMode={rpgMeta.auditMode} onToast={toast} />
+      <CodexPanel
+        active={view === 'codex'}
+        bridge={activeBridge}
+        auditMode={rpgMeta.auditMode}
+        onToast={toast}
+        onGoTrain={(rid) => {
+          setTasksRoleId(rid);
+          navigate('tasks');
+        }}
+      />
+      <ArenaPanel
+        active={view === 'arena'}
+        bridge={activeBridge}
+        rpgMeta={rpgMeta}
+        userTier={userTier}
+        streakDays={streakDays}
+        onMetaUpdated={setRpgMeta}
+        onToast={toast}
+        onSessionStarted={(sid) => {
+          setActiveSessionId(sid);
+          navigate('trial');
+        }}
+      />
+      <TrophyPanel
+        active={view === 'trophy'}
+        bridge={activeBridge}
+        rpgMeta={rpgMeta}
+        achievements={achievements}
+        titles={titles}
+        streakDays={streakDays}
+        onMetaUpdated={setRpgMeta}
+        onToast={toast}
+      />
 
       {view !== 'home' && (
         <div className="footer-actions">
@@ -223,10 +441,10 @@ export function App() {
 
       <Drawers
         kind={drawer}
-        bridge={bridge}
+        bridge={activeBridge}
         onClose={() => setDrawer(null)}
         onToast={toast}
-        onRuntimeChanged={refreshRuntime}
+        onRuntimeChanged={() => void syncAllRpgEvidence(activeBridge, !demoMode)}
       />
 
       <div className={`pop${toastOpen ? ' on' : ''}`} role="status" aria-live="polite">

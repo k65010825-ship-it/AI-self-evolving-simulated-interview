@@ -5,7 +5,10 @@ export interface ActiveRecorder {
   cancel(): void;
 }
 
-export async function startMicRecorder(onElapsed?: (seconds: number) => void): Promise<ActiveRecorder> {
+export async function startMicRecorder(
+  onElapsed?: (seconds: number) => void,
+  onLevel?: (level01: number) => void,
+): Promise<ActiveRecorder> {
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
     throw new Error('当前环境不支持麦克风录音采集。');
   }
@@ -35,6 +38,15 @@ export async function startMicRecorder(onElapsed?: (seconds: number) => void): P
     copy.set(channel);
     chunks.push(copy);
     totalSamples += copy.length;
+    if (onLevel) {
+      let sum = 0;
+      for (let i = 0; i < copy.length; i += 4) {
+        const s = copy[i] ?? 0;
+        sum += s * s;
+      }
+      const rms = Math.sqrt(sum / Math.max(1, Math.ceil(copy.length / 4)));
+      onLevel(Math.min(1, rms * 5.2));
+    }
   };
 
   source.connect(processor);
@@ -45,6 +57,7 @@ export async function startMicRecorder(onElapsed?: (seconds: number) => void): P
     if (cleaned) return;
     cleaned = true;
     window.clearInterval(timer);
+    onLevel?.(0);
     processor.disconnect();
     source.disconnect();
     silentGain.disconnect();

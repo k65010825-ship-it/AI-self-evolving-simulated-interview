@@ -1,5 +1,36 @@
 import type { DesktopBridge } from '../../shared/bridge.ts';
 import type { RoleId } from '../../../../../packages/contracts/src/tools.ts';
+import {
+  applyCoinEarn,
+  applyCoinRedeem,
+  createDefaultRpgMeta,
+  RpgMetaSchema,
+  RpgPrefsPatchSchema,
+  SessionTagSchema,
+  type RpgMeta,
+} from '../../shared/rpg.ts';
+
+const PREVIEW_RPG_STORAGE_KEY = 'abyss:preview-rpg-meta:v1';
+
+function readPreviewMeta(): RpgMeta {
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_RPG_STORAGE_KEY);
+    if (!raw) return createDefaultRpgMeta();
+    return RpgMetaSchema.parse(JSON.parse(raw));
+  } catch {
+    return createDefaultRpgMeta();
+  }
+}
+
+function writePreviewMeta(meta: RpgMeta): RpgMeta {
+  const validated = RpgMetaSchema.parse(meta);
+  try {
+    window.localStorage.setItem(PREVIEW_RPG_STORAGE_KEY, JSON.stringify(validated));
+  } catch {
+    // Ignore storage quota issues in browser preview.
+  }
+  return validated;
+}
 
 /**
  * Strictly non-Electron visual preview adapter used ONLY when opening renderer HTML
@@ -94,14 +125,24 @@ export function createBrowserPreviewBridge(): DesktopBridge {
         generatedAt: Date.now(),
         memoryVersion: 0,
         sourceDigest: '0'.repeat(64),
-        mainSkills: [
-          { skillId: 's1', label: roleId === 'java-backend' ? 'Java 与 JVM' : 'JavaScript / TypeScript', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
-          { skillId: 's2', label: roleId === 'java-backend' ? 'Java 并发' : '浏览器与网络', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
-          { skillId: 's3', label: roleId === 'java-backend' ? 'Spring 与事务' : 'React 原理与实践', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
-          { skillId: 's4', label: roleId === 'java-backend' ? '数据库与并发' : '异步与状态管理', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
-          { skillId: 's5', label: roleId === 'java-backend' ? '缓存与分布式' : '性能与可访问性', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
-          { skillId: 's6', label: '项目设计', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
-        ],
+        mainSkills:
+          roleId === 'java-backend'
+            ? [
+                { skillId: 'java-jvm', label: 'Java 与 JVM', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'java-concurrency', label: 'Java 并发', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'spring-transactions', label: 'Spring 与事务', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'database-concurrency', label: '数据库与并发', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'cache-distributed', label: '缓存与分布式', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'project-design', label: '项目设计', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+              ]
+            : [
+                { skillId: 'javascript', label: 'JavaScript / TypeScript', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'browser-network', label: '浏览器与网络', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'react', label: 'React 原理与实践', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'async-state', label: '异步与状态管理', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'performance-accessibility', label: '性能与可访问性', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+                { skillId: 'project-design', label: '项目设计', category: 'main', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
+              ],
         behavioralSkills: [
           { skillId: 'collaboration', label: '协作与沟通表达', category: 'behavioral', mastery: null, confidence: 0, independentQuestions: 0, assistedExcludedCount: 0, incompatibleExcludedCount: 0 },
         ],
@@ -179,5 +220,52 @@ export function createBrowserPreviewBridge(): DesktopBridge {
     getLatestContentRelease: err,
     submitFeedback: err,
     pickAndVerifyContentPack: err,
+    getRpgMeta: async () => ({ ok: true, data: readPreviewMeta() }),
+    updateRpgPrefs: async (rawPatch) => {
+      const patch = RpgPrefsPatchSchema.parse(rawPatch);
+      const current = readPreviewMeta();
+      const seenBriefings = patch.markBriefingSeen
+        ? [...new Set([...current.seenBriefings, patch.markBriefingSeen])].slice(-64)
+        : current.seenBriefings;
+      const seenAchievements = patch.markAchievementsSeen?.length
+        ? [...new Set([...current.seenAchievements, ...patch.markAchievementsSeen])].slice(-128)
+        : current.seenAchievements;
+      const next = writePreviewMeta({
+        ...current,
+        ...(patch.sfxEnabled !== undefined ? { sfxEnabled: patch.sfxEnabled } : {}),
+        ...(patch.auditMode !== undefined ? { auditMode: patch.auditMode } : {}),
+        ...(patch.equippedTitleId !== undefined ? { equippedTitleId: patch.equippedTitleId } : {}),
+        ...(patch.nickname !== undefined ? { nickname: patch.nickname } : {}),
+        ...(patch.schoolLabel !== undefined ? { schoolLabel: patch.schoolLabel } : {}),
+        ...(patch.optOutPublicRank !== undefined ? { optOutPublicRank: patch.optOutPublicRank } : {}),
+        seenBriefings,
+        seenAchievements,
+        updatedAt: Date.now(),
+      });
+      return { ok: true, data: next };
+    },
+    tagSession: async (sessionId, rawTag) => {
+      const current = readPreviewMeta();
+      const tag = SessionTagSchema.parse(rawTag);
+      const next = writePreviewMeta({
+        ...current,
+        sessionTags: { ...current.sessionTags, [sessionId]: tag },
+        updatedAt: Date.now(),
+      });
+      return { ok: true, data: next };
+    },
+    grantCoins: async (input) => {
+      const current = readPreviewMeta();
+      const res = applyCoinEarn(current, input, Date.now());
+      if (!res.replayed && res.credited > 0) writePreviewMeta(res.meta);
+      return { ok: true, data: res };
+    },
+    redeemCoins: async (input) => {
+      const current = readPreviewMeta();
+      const res = applyCoinRedeem(current, input, Date.now());
+      if (!res.ok) return { ok: false, code: res.code, message: res.message };
+      if (!res.replayed) writePreviewMeta(res.meta);
+      return { ok: true, data: { meta: res.meta, replayed: res.replayed, order: res.order } };
+    },
   };
 }

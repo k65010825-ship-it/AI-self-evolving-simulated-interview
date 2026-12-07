@@ -7,6 +7,7 @@ import { Database } from 'bun:sqlite';
 import { encodeMono16kWav } from '../apps/desktop/src/renderer/lib/wav-encoder.ts';
 import { CredentialVault, VaultError } from '../apps/desktop/src/main/credential-vault.ts';
 import { ManagementClient } from '../apps/desktop/src/main/management-client.ts';
+import { RpgMetaStore } from '../apps/desktop/src/main/rpg-meta-store.ts';
 import { SidecarManager } from '../apps/desktop/src/main/sidecar-manager.ts';
 import { createDesktopHandlers } from '../apps/desktop/src/main/ipc.ts';
 import { startLocalDevApi } from '../scripts/dev-api-local.ts';
@@ -111,11 +112,13 @@ test('Desktop IPC handlers integrate real Agent v4 stdio sidecar, WAV upload, le
     resolveCredential: (req) => vault.resolveCredential(req),
   });
   const api = new ManagementClient(devApi.url);
+  const rpgMeta = new RpgMetaStore(userDataDir);
   const handlers = createDesktopHandlers({
     getVersion: () => '0.1.0-test',
     sidecar,
     vault,
     api,
+    rpgMeta,
     pickDirectory: async () => null,
   });
 
@@ -317,7 +320,34 @@ test('Desktop IPC handlers integrate real Agent v4 stdio sidecar, WAV upload, le
     expect(badUpload.ok).toBe(false);
     expect(createHash('sha256').update(Buffer.from(wav.wavBase64, 'base64')).digest('hex')).toHaveLength(64);
 
-    // 5. Real PGlite Management API student login -> isolated profile -> feedback -> logout
+    // 5. Real RPG metadata ledger + account switch isolation + PGlite Management API student login
+    const tagRes = await handlers.tagSession(sessionId, {
+      kind: 'campaign',
+      chapterId: 'java-backend:ch1',
+      title: 'CH.01 集成验证局',
+      hintsDisabled: false,
+      targetQuestions: 8,
+      createdAt: Date.now(),
+    });
+    expect(tagRes.ok && tagRes.data.sessionTags[sessionId]?.kind === 'campaign').toBe(true);
+
+    const earnRes = await handlers.grantCoins({ eventId: 'dsk-earn-1', delta: 100, reason: '集成验收试炼币' });
+    expect(earnRes.ok && earnRes.data.credited === 100 && earnRes.data.meta.coinsBalance === 100).toBe(true);
+    const earnReplay = await handlers.grantCoins({ eventId: 'dsk-earn-1', delta: 100, reason: '集成验收试炼币' });
+    expect(earnReplay.ok && earnReplay.data.replayed && earnReplay.data.credited === 0).toBe(true);
+
+    const redeemRes = await handlers.redeemCoins({
+      eventId: 'dsk-redeem-1',
+      orderId: 'dsk-ord-1',
+      rewardId: 'bounty-arena-sprint',
+      title: '禁提示冲刺券',
+      roleId: 'java-backend',
+      cost: 80,
+      fulfilledKind: 'session',
+      targetId: sessionId,
+    });
+    expect(redeemRes.ok && redeemRes.data.meta.coinsBalance === 20).toBe(true);
+
     const health = await handlers.getApiHealth();
     expect(health.ok && health.data.stage === 'management').toBe(true);
 
@@ -326,6 +356,10 @@ test('Desktop IPC handlers integrate real Agent v4 stdio sidecar, WAV upload, le
     if (!logged.ok) throw Error(logged.code);
     expect(logged.data.connected && logged.data.user?.role === 'student').toBe(true);
     expect(JSON.stringify(logged.data)).not.toContain('Bearer');
+
+    // Switched account has its own isolated RPG ledger (0 Coins, separate from guest!)
+    const studentMeta = await handlers.getRpgMeta();
+    expect(studentMeta.ok && studentMeta.data.coinsBalance === 0).toBe(true);
 
     const fb = await handlers.submitFeedback({
       category: 'agent_behavior',
@@ -336,6 +370,8 @@ test('Desktop IPC handlers integrate real Agent v4 stdio sidecar, WAV upload, le
 
     const loggedOut = await handlers.logout();
     expect(loggedOut.ok && !loggedOut.data.connected && loggedOut.data.user === null).toBe(true);
+    const guestMetaRestored = await handlers.getRpgMeta();
+    expect(guestMetaRestored.ok && guestMetaRestored.data.coinsBalance === 20).toBe(true);
   } finally {
     await sidecar.close();
     await devApi.stop();

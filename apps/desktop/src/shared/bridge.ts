@@ -40,6 +40,23 @@ import type {
   FeedbackCreateInput,
   Login,
 } from '../../../../packages/contracts/src/management.ts';
+import type {
+  GrantCoinsInput,
+  RedeemCoinsInput,
+  RewardOrder,
+  RpgMeta,
+  RpgPrefsPatch,
+  SessionTag,
+} from './rpg.ts';
+
+export type {
+  GrantCoinsInput,
+  RedeemCoinsInput,
+  RewardOrder,
+  RpgMeta,
+  RpgPrefsPatch,
+  SessionTag,
+};
 
 export type LocalJobView = z.infer<typeof LocalJobViewSchema>;
 export type LocalSessionView = z.infer<typeof LocalSessionViewSchema>;
@@ -280,4 +297,10 @@ export interface DesktopBridge {
   getLatestContentRelease(roleId: RoleId): Promise<BridgeResult<ContentReleaseView>>;
   submitFeedback(input: FeedbackCreateInput): Promise<BridgeResult<{ id: string }>>;
   pickAndVerifyContentPack(roleId: RoleId): Promise<BridgeResult<ContentPackCheckOutput>>;
+
+  getRpgMeta(): Promise<BridgeResult<RpgMeta>>;
+  updateRpgPrefs(patch: RpgPrefsPatch): Promise<BridgeResult<RpgMeta>>;
+  tagSession(sessionId: string, tag: SessionTag): Promise<BridgeResult<RpgMeta>>;
+  grantCoins(input: GrantCoinsInput): Promise<BridgeResult<{ meta: RpgMeta; credited: number; replayed: boolean; dailyEarned: number; skippedReason?: string }>>;
+  redeemCoins(input: RedeemCoinsInput): Promise<BridgeResult<{ meta: RpgMeta; replayed: boolean; order: RewardOrder }>>;
 }

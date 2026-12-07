@@ -454,7 +454,7 @@ select:focus-visible {
 .screen-kicker {
   position: absolute;
   left: 6.5%;
-  top: 12.8%;
+  top: 11.2%;
   font: 800 12px monospace;
   letter-spacing: 5px;
   color: #9dfaf4;
@@ -466,13 +466,13 @@ select:focus-visible {
   position: absolute;
   z-index: 7;
   left: 6.2%;
-  top: 18%;
+  top: 15.8%;
   font-family: Impact, 'Arial Black', sans-serif;
   font-style: italic;
   font-weight: 1000;
   line-height: 0.91;
   letter-spacing: -0.04em;
-  font-size: clamp(56px, 7.2vw, 115px);
+  font-size: clamp(48px, 6.4vw, 102px);
   max-width: 45vw;
   white-space: nowrap;
   color: #f7ffff;
@@ -524,11 +524,11 @@ select:focus-visible {
 .main-desc {
   position: absolute;
   z-index: 8;
-  top: 41%;
+  top: 32%;
   left: 6.7%;
-  max-width: 420px;
-  font-size: 14px;
-  line-height: 1.75;
+  max-width: 430px;
+  font-size: 13px;
+  line-height: 1.6;
   text-shadow: 0 2px 11px #083575;
   color: #e6f8ff;
 }
@@ -536,22 +536,22 @@ select:focus-visible {
 .main-desc strong {
   background: #e8ffff;
   color: #034a9e;
-  padding: 3px 9px;
+  padding: 2px 9px;
 }
 
 .main-desc p {
   font-weight: 400;
   color: #c5e9fb;
   font-size: 0.88em;
-  max-width: 360px;
-  margin: 10px 0 0;
+  max-width: 380px;
+  margin: 7px 0 0;
 }
 
 .menu {
   position: absolute;
   z-index: 9;
   left: 6.7%;
-  top: 53%;
+  top: 48.2%;
   width: min(41%, 520px);
   display: grid;
   gap: 0;
@@ -563,14 +563,14 @@ select:focus-visible {
   position: relative;
   border: 0;
   text-align: left;
-  padding: 4px 18px 4px 25px;
+  padding: 2px 16px 2px 22px;
   color: #e8f8ff;
   background: transparent;
-  font: italic 1000 clamp(18px, 1.96vw, 31px) Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
-  letter-spacing: 0.5px;
-  line-height: 1.13;
+  font: italic 1000 clamp(14px, 1.48vw, 22px) Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
+  letter-spacing: 0.4px;
+  line-height: 1.1;
   transform: skewX(-10deg);
-  text-shadow: 2px 4px #0954b3;
+  text-shadow: 2px 3px #0954b3;
   transition:
     transform 0.16s var(--ease),
     color 0.16s;
@@ -1301,4 +1301,214 @@ select:focus-visible {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Deep RPG & Competition Extensions (ABYSS Palette Preserved) */
+.rpg-home-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.rpg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid rgba(105, 255, 240, 0.45);
+  background: rgba(5, 32, 74, 0.85);
+  color: #aef9ff;
+  font: 700 11px Consolas, monospace;
+}
+
+.rpg-pill.gold {
+  border-color: rgba(255, 214, 102, 0.6);
+  color: #ffe8a3;
+  background: rgba(58, 42, 6, 0.82);
+}
+
+.rpg-pill.warn {
+  border-color: rgba(255, 138, 160, 0.65);
+  color: #ffd3de;
+  background: rgba(74, 18, 36, 0.84);
+}
+
+.boss-hud-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid rgba(105, 255, 240, 0.42);
+  background: linear-gradient(90deg, rgba(6, 36, 82, 0.88), rgba(4, 20, 48, 0.68));
+}
+
+.boss-nodes {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.boss-node {
+  flex: 1;
+  height: 7px;
+  background: rgba(12, 54, 108, 0.6);
+  border: 1px solid rgba(105, 255, 240, 0.25);
+}
+
+.boss-node.done {
+  background: linear-gradient(90deg, #43f0ff, #7dffd0);
+}
+
+.boss-node.active {
+  background: #ffe074;
+  box-shadow: 0 0 8px rgba(255, 224, 116, 0.75);
+}
+
+.verdict-stamp {
+  padding: 8px 14px;
+  border-left: 4px solid #69fff0;
+  background: linear-gradient(100deg, rgba(8, 56, 118, 0.92), rgba(5, 24, 58, 0.72));
+  transform: skewX(-6deg);
+  animation: stampIn 0.28s var(--ease) both;
+}
+
+.verdict-stamp.cyan {
+  border-color: #69fff0;
+}
+.verdict-stamp.emerald {
+  border-color: #6cffb3;
+}
+.verdict-stamp.amber {
+  border-color: #ffd675;
+}
+.verdict-stamp.rose {
+  border-color: #ff7c9c;
+}
+.verdict-stamp.violet {
+  border-color: #c59eff;
+}
+
+@keyframes stampIn {
+  0% {
+    opacity: 0;
+    transform: skewX(-6deg) translateX(18px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: skewX(-6deg) translateX(0) scale(1);
+  }
+}
+
+.checklist-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.check-pill {
+  font: 700 11px Consolas, monospace;
+  padding: 2px 8px;
+  border: 1px solid rgba(120, 210, 240, 0.3);
+  color: #7eaec8;
+  background: rgba(4, 20, 44, 0.7);
+}
+
+.check-pill.lit {
+  border-color: #69fff0;
+  color: #04325e;
+  background: #9efaff;
+}
+
+.rms-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+  padding: 2px 6px;
+  border: 1px solid rgba(105, 255, 240, 0.35);
+  background: rgba(3, 18, 42, 0.85);
+}
+
+.rms-bar {
+  width: 4px;
+  background: linear-gradient(180deg, #98ffff, #2cc8ff);
+  transition: height 0.08s linear;
+}
+
+.chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.chapter-card {
+  border-left: 4px solid #69fff0;
+  background: linear-gradient(120deg, rgba(7, 42, 92, 0.85), rgba(4, 22, 52, 0.6));
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.chapter-card.boss {
+  border-left-color: #ff7c9c;
+  background: linear-gradient(120deg, rgba(64, 16, 48, 0.82), rgba(10, 22, 58, 0.72));
+}
+
+.chapter-card.locked {
+  opacity: 0.72;
+  border-left-color: #5b7b99;
+}
+
+.skill-tree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.tree-node {
+  text-align: left;
+  border: 1px solid rgba(105, 255, 240, 0.32);
+  background: rgba(6, 30, 68, 0.8);
+  padding: 12px;
+  color: #e6f8ff;
+  transition: 0.16s;
+}
+
+.tree-node.active,
+.tree-node:hover {
+  border-color: #69fff0;
+  background: rgba(12, 62, 128, 0.9);
+}
+
+.rank-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  padding: 8px 16px;
+  font: italic 1000 34px Impact, 'Arial Black', sans-serif;
+  transform: skewX(-10deg);
+  background: linear-gradient(110deg, #f4ffff, #7ef6ff);
+  color: #033d78;
+  box-shadow: 4px 5px 0 #075bc0;
+}
+
+.prototype-banner {
+  border: 1px solid rgba(255, 198, 92, 0.75);
+  background: rgba(64, 38, 6, 0.85);
+  color: #ffe8b5;
+  padding: 10px 14px;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.util-btn.active {
+  background: #69fff0;
+  color: #043263;
+  border-color: #ffffff;
 }

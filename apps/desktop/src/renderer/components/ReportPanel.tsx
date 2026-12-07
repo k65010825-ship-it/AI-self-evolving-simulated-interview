@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DesktopBridge, LocalSessionView } from '../../shared/bridge.ts';
+import type { DesktopBridge, LocalSessionView, RpgMeta } from '../../shared/bridge.ts';
 import type { LocalAnswerPage, LocalAnswerView, LocalReportView } from '../../../../../packages/contracts/src/local-presentation.ts';
+import type { RoleId } from '../../../../../packages/contracts/src/tools.ts';
+import {
+  buildRedactedChallengeCard,
+  buildReportMarkdown,
+  computeReportRank,
+} from '../lib/rpg-engine.ts';
 
 function QuoteExcerpt({
   text,
@@ -8,18 +14,22 @@ function QuoteExcerpt({
   end,
   excerpt,
   truncated,
+  auditMode,
 }: {
   text?: string;
   start: number;
   end: number;
   excerpt: string;
   truncated: boolean;
+  auditMode: boolean;
 }) {
   return (
     <div className="quote-box">
-      <div style={{ fontSize: 11, color: '#79e7ff', marginBottom: 4 }}>
-        原文坐标 UTF-16 [{start}, {end}] · {truncated ? '已截断' : '完整引用'} · 语义核验: not_verified
-      </div>
+      {auditMode && (
+        <div style={{ fontSize: 11, color: '#79e7ff', marginBottom: 4 }}>
+          原文坐标 UTF-16 [{start}, {end}] · {truncated ? '已截断' : '完整引用'} · 语义核验: not_verified
+        </div>
+      )}
       {text && end <= text.length ? (
         <div>
           <span>{text.slice(Math.max(0, start - 16), start)}</span>
@@ -37,6 +47,9 @@ export function ReportPanel({
   active,
   bridge,
   sessionId,
+  rpgMeta,
+  equippedTitleName,
+  auditMode,
   onToast,
   onRestartRoles,
   onCreateTaskFromReport,
@@ -44,20 +57,25 @@ export function ReportPanel({
   active: boolean;
   bridge: DesktopBridge;
   sessionId: string | null;
+  rpgMeta: RpgMeta;
+  equippedTitleName: string;
+  auditMode: boolean;
   onToast: (msg: string) => void;
   onRestartRoles: () => void;
-  onCreateTaskFromReport: () => void;
+  onCreateTaskFromReport: (roleId?: RoleId) => void;
 }) {
   const [report, setReport] = useState<LocalReportView | null>(null);
+  const [sessionMeta, setSessionMeta] = useState<LocalSessionView | null>(null);
   const [answersPage, setAnswersPage] = useState<LocalAnswerPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState<number | undefined>(undefined);
   const [recentSessions, setRecentSessions] = useState<LocalSessionView[]>([]);
+  const [cardPreview, setCardPreview] = useState('');
 
   const loadPage = useCallback(
     async (targetSessionId: string, offset = 0, pinnedRev?: number) => {
       setLoading(true);
-      const [repRes, ansRes] = await Promise.all([
+      const [repRes, ansRes, sesRes] = await Promise.all([
         bridge.getReport(targetSessionId, {
           offset,
           limit: 5,
@@ -68,6 +86,7 @@ export function ReportPanel({
           limit: 5,
           ...(pinnedRev !== undefined ? { expectedRevision: pinnedRev } : {}),
         }),
+        bridge.getSession(targetSessionId),
       ]);
       setLoading(false);
 
@@ -81,12 +100,10 @@ export function ReportPanel({
         return;
       }
       setReport(repRes.data);
-      if (repRes.data) {
-        setRevision(repRes.data.revision);
-      }
-      if (ansRes.ok) {
-        setAnswersPage(ansRes.data);
-      }
+      if (repRes.data) setRevision(repRes.data.revision);
+      if (ansRes.ok) setAnswersPage(ansRes.data);
+      if (sesRes.ok) setSessionMeta(sesRes.data);
+      setCardPreview('');
     },
     [bridge, onToast],
   );
@@ -106,21 +123,52 @@ export function ReportPanel({
         } else {
           setReport(null);
           setAnswersPage(null);
+          setSessionMeta(null);
         }
       }
     });
   }, [active, sessionId, bridge, loadPage]);
 
   const items: LocalAnswerView[] = answersPage?.items ?? report?.answers ?? [];
+  const rankResult = report ? computeReportRank(report) : null;
+  const inferredRoleId: RoleId = sessionMeta?.roleId ?? (report?.policyVersion.includes('web-frontend') ? 'web-frontend' : 'java-backend');
+
+  const handleExportMarkdown = () => {
+    if (!report) return;
+    const md = buildReportMarkdown(report, items);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `abyss-report-${report.sessionId.slice(0, 12)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onToast('已导出 Markdown 战报文件');
+  };
+
+  const handleCopyChallengeCard = async () => {
+    if (!report) return;
+    const card = buildRedactedChallengeCard(report, rpgMeta, inferredRoleId, equippedTitleName);
+    const text = JSON.stringify(card, null, 2);
+    setCardPreview(text);
+    try {
+      await navigator.clipboard?.writeText(text);
+      onToast('已复制「脱敏挑战卡」（零原始回答正文），可到「08 竞技场」与好友对比！');
+    } catch {
+      onToast('已生成「脱敏挑战卡」（见下方预览区可手动复制）');
+    }
+  };
 
   return (
     <section className={`panel${active ? ' active' : ''}`} id="report">
       <div className="page-head">
-        <div className="over">BATTLE RESULT / EVIDENCE REVIEW</div>
+        <div className="over">BATTLE RESULT / SETTLEMENT & EVIDENCE</div>
         <h1>面试战报</h1>
         <div className="sub">
           {report
-            ? `会话 ${report.sessionId} · 策略 ${report.policyVersion} · 模式 ${report.evidenceMode} · 聚合方式 ${report.aggregation}`
+            ? auditMode
+              ? `会话 ${report.sessionId} · 策略 ${report.policyVersion} · 模式 ${report.evidenceMode} · ${report.aggregation}`
+              : `${rpgMeta.sessionTags[report.sessionId]?.title ?? '标准结算战报'} · 严格区分 0 分与诚实弃评 (null)`
             : '逐题证据与分维评估（区分 0 分与 null 弃评）'}
         </div>
       </div>
@@ -130,7 +178,7 @@ export function ReportPanel({
           {!report && !loading ? (
             <div className="glass">
               <div className="micro">NO COMPLETED REPORT SELECTED</div>
-              <p className="tip">暂无可展示的已完成战报。请先完成一场面试，或从历史档案中选择 `hasReport = true` 的场次。</p>
+              <p className="tip">暂无可展示的已完成战报。请先完成一场面试（至少答 1 题即可结算），或切到右上角「DEMO 演示视角」查看满血样本战报。</p>
               {recentSessions.filter((s) => s.hasReport).length > 0 && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                   {recentSessions
@@ -148,8 +196,41 @@ export function ReportPanel({
                 </button>
               </div>
             </div>
-          ) : report ? (
+          ) : report && rankResult ? (
             <>
+              <div className="glass" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <div className="rank-stamp">{rankResult.grade}</div>
+                  <div>
+                    <div className="micro">BATTLE SETTLEMENT / 独立评估定级</div>
+                    <strong style={{ fontSize: 16, color: '#fff' }}>{rankResult.label}</strong>
+                    <div className="tip" style={{ margin: '3px 0 0', fontSize: 12 }}>
+                      独立无辅助均分：
+                      {rankResult.avgIndependentScore !== null ? `${Math.round(rankResult.avgIndependentScore * 100)}%` : '暂无'} ·
+                      隔离提示作答 {rankResult.assistedCount} 题 · 本地 Coins 余额 {rpgMeta.coinsBalance}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn sm" onClick={() => void handleCopyChallengeCard()}>
+                    复制脱敏挑战卡
+                  </button>
+                  <button type="button" className="btn secondary sm" onClick={handleExportMarkdown}>
+                    导出 Markdown 战报
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => onCreateTaskFromReport(inferredRoleId)}>
+                    去修炼薄弱项 ↗
+                  </button>
+                </div>
+              </div>
+
+              {cardPreview && (
+                <div className="glass">
+                  <div className="micro">REDACTED CHALLENGE CARD / 隐私脱敏挑战卡（不含任何原始回答正文）</div>
+                  <pre style={{ margin: 0, fontSize: 11, color: '#aef9ff', overflowX: 'auto' }}>{cardPreview}</pre>
+                </div>
+              )}
+
               <div className="stat-row">
                 <div className="stat">
                   <strong>{report.coverage.scoredAnswers}</strong>
@@ -157,7 +238,7 @@ export function ReportPanel({
                 </div>
                 <div className="stat">
                   <strong>{report.coverage.unscoredAnswers}</strong>
-                  <p>未评分 / 弃评题数（记 null 非 0 分）</p>
+                  <p>未评分 / 诚实弃评（记 null 非 0 分）</p>
                 </div>
                 <div className="stat">
                   <strong style={{ fontSize: 22 }}>{report.evidenceMode}</strong>
@@ -167,7 +248,7 @@ export function ReportPanel({
 
               {report.warnings.length > 0 && (
                 <div className="glass">
-                  <div className="micro">WARNINGS / 诚信与发布声明</div>
+                  <div className="micro">HONEST BOUNDARIES / 诚信与发布声明</div>
                   {report.warnings.map((w, idx) => (
                     <div key={idx} className="tip" style={{ margin: '2px 0' }}>
                       • {w}
@@ -192,7 +273,8 @@ export function ReportPanel({
               </div>
 
               <div className="micro" style={{ margin: '12px 0 8px' }}>
-                ANSWER PAGE / 第 {(answersPage?.offset ?? 0) + 1}–{(answersPage?.offset ?? 0) + items.length} 条（共 {answersPage?.total ?? items.length} 条，revision={revision}）
+                ANSWER PAGE / 第 {(answersPage?.offset ?? 0) + 1}–{(answersPage?.offset ?? 0) + items.length} 条（共{' '}
+                {answersPage?.total ?? items.length} 条{auditMode ? ` · revision=${revision}` : ''}）
               </div>
 
               {items.map((a, idx) => (
@@ -211,17 +293,19 @@ export function ReportPanel({
                       </span>
                       {a.assistance && (
                         <span className="status-chip warn">
-                          hint-assisted（{a.assistance.receiptIds.length} 次提示 · 排除独立能力统计）
+                          战术提示·已隔离（{a.assistance.receiptIds.length} 次提示不计独立分）
                         </span>
                       )}
-                      {a.withheldFeedbackCount > 0 && (
+                      {auditMode && a.withheldFeedbackCount > 0 && (
                         <span className="status-chip warn">暂缓反馈 {a.withheldFeedbackCount} 条</span>
                       )}
                     </div>
                   </div>
-                  <div className="tip" style={{ fontSize: 12 }}>
-                    量规版本: {a.rubricVersion} · 作用域: {a.scope} · 反馈状态: {a.feedbackStatus}
-                  </div>
+                  {auditMode && (
+                    <div className="tip" style={{ fontSize: 12 }}>
+                      量规版本: {a.rubricVersion} · 作用域: {a.scope} · 反馈状态: {a.feedbackStatus}
+                    </div>
+                  )}
                   {a.criteria.length > 0 && (
                     <div style={{ margin: '8px 0' }}>
                       {a.criteria.map((c) => (
@@ -233,9 +317,7 @@ export function ReportPanel({
                               style={{ width: `${c.score !== null ? Math.round((c.score / c.maxScore) * 100) : 0}%` }}
                             />
                           </div>
-                          <span>
-                            {c.score !== null ? `${c.score} / ${c.maxScore}` : 'null'}
-                          </span>
+                          <span>{c.score !== null ? `${c.score} / ${c.maxScore}` : 'null'}</span>
                         </div>
                       ))}
                     </div>
@@ -247,13 +329,9 @@ export function ReportPanel({
                       end={ev.end}
                       excerpt={ev.excerpt}
                       truncated={ev.truncated}
+                      auditMode={auditMode}
                     />
                   ))}
-                  {a.evidenceOmitted > 0 && (
-                    <div className="tip" style={{ fontSize: 11 }}>
-                      另有 {a.evidenceOmitted} 条引用片段按显示上限省略。
-                    </div>
-                  )}
                   {a.strengths.length > 0 && <div className="tip">亮点：{a.strengths.join('；')}</div>}
                   {a.improvements.length > 0 && <div className="tip">改进方向：{a.improvements.join('；')}</div>}
                 </div>
@@ -293,7 +371,7 @@ export function ReportPanel({
                       <div className="tip">{p.actions.join(' · ')}</div>
                     </div>
                   ))}
-                  <button type="button" className="btn sm" onClick={onCreateTaskFromReport}>
+                  <button type="button" className="btn sm" onClick={() => onCreateTaskFromReport(inferredRoleId)}>
                     前往修炼任务创建针对性复测 ↗
                   </button>
                 </div>

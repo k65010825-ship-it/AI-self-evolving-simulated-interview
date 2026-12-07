@@ -82,6 +82,12 @@ const bridge: DesktopBridge = {
   getLatestContentRelease: (roleId) => invoke('getLatestContentRelease', roleId),
   submitFeedback: (input) => invoke('submitFeedback', input),
   pickAndVerifyContentPack: (roleId) => invoke('pickAndVerifyContentPack', roleId),
+
+  getRpgMeta: () => invoke('getRpgMeta'),
+  updateRpgPrefs: (patch) => invoke('updateRpgPrefs', patch),
+  tagSession: (sessionId, tag) => invoke('tagSession', sessionId, tag),
+  grantCoins: (input) => invoke('grantCoins', input),
+  redeemCoins: (input) => invoke('redeemCoins', input),
 };
 
 contextBridge.exposeInMainWorld('interview', Object.freeze(bridge));
