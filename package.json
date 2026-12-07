@@ -96,9 +96,13 @@
     "db:check": "bun run --cwd packages/db db:check",
     "db:check:local": "bun run --cwd packages/local-db db:check",
     "dev:api": "bun run apps/api/src/index.ts",
+    "dev:api:local": "bun --no-env-file scripts/dev-api-local.ts",
     "dev:agent": "bun run apps/agent/src/index.ts",
     "agent:field": "bun run scripts/agent-field.ts",
+    "web:dev": "vite --config apps/web/vite.config.ts",
+    "web:build": "vite build --config apps/web/vite.config.ts",
     "desktop:build": "bun run scripts/build-desktop.ts",
+    "delivery:package": "bun --no-env-file scripts/package-delivery.ts",
     "desktop:start": "electron apps/desktop/dist/main.mjs",
     "desktop:runtime": "node node_modules/electron/install.js"
   },

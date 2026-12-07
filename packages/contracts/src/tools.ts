@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import { CriterionMetadata,validAnchors } from './rubric-dimensions.ts';
 export const RoleIdSchema = z.enum(['java-backend', 'web-frontend']);
 export type RoleId = z.infer<typeof RoleIdSchema>;
