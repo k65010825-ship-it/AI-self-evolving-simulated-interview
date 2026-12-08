@@ -11,6 +11,26 @@ import type { RoleId } from '../../../../../packages/contracts/src/tools.ts';
 import { REWARD_CATALOG, type RewardCatalogItem } from '../lib/rpg-engine.ts';
 import { sfx } from '../lib/sfx.ts';
 
+const PAIR_REASON_TEXT: Record<string, string> = {
+  learning_not_verified: '练习尚未通过宿主核验（仅自报完成不予放行）',
+  learning_outside_window: '核验时间不在预测有效期窗口内',
+  prediction_after_retest_exposure: '预测签发晚于复测接触题目',
+  prediction_expired: '预测已过 7 天有效期',
+  question_repeated: '复测与原场题目相同（防原题刷分）',
+  session_reused: '复测必须在新的跨会话中完成',
+  role_mismatch: '岗位不匹配',
+  skill_mismatch: '技能维度不匹配',
+  difficulty_mismatch: '难度层级不匹配',
+  rubric_mismatch: '评分量规不匹配',
+  reference_missing: '缺少独立参考评分记录',
+  reference_mismatch: '参考评分标识不匹配',
+  reference_unverified: '参考评分未经过核验',
+  assisted_answer: '复测作答使用了提示辅助',
+  data_mode_mismatch: '数据模式不匹配',
+  unverified_data_mode: '未核验模式不可用于校准',
+  model_source_unverified: '模型评分来源未核验',
+};
+
 export function TasksPanel({
   active,
   bridge,
@@ -36,6 +56,7 @@ export function TasksPanel({
   const [candidates, setCandidates] = useState<LearningSourceCandidate[]>([]);
   const [selectedCandidateKey, setSelectedCandidateKey] = useState('');
   const [selectedAssignmentId, setSelectedAssignmentId] = useState('');
+  const [selectedRetestKey, setSelectedRetestKey] = useState('');
   const [selectedRewardId, setSelectedRewardId] = useState<string>(REWARD_CATALOG[0]?.rewardId ?? '');
   const [retestPlan, setRetestPlan] = useState<LocalLearningRetestPlanView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +91,26 @@ export function TasksPanel({
     void load();
   }, [active, load]);
 
+  const assignments = status?.available ? status.assignments : [];
+  const activeAssignment = assignments.find((a) => a.assignmentId === selectedAssignmentId) ?? assignments[0] ?? null;
+
+  const crossSessionCandidates = activeAssignment
+    ? candidates.filter(
+        (c) =>
+          c.skillId === activeAssignment.skillId &&
+          c.sessionId !== activeAssignment.sourceSessionId &&
+          c.answerId !== activeAssignment.sourceAnswerId,
+      )
+    : [];
+
+  useEffect(() => {
+    if (crossSessionCandidates[0] && !crossSessionCandidates.some((c) => `${c.sessionId}:${c.answerId}` === selectedRetestKey)) {
+      setSelectedRetestKey(`${crossSessionCandidates[0].sessionId}:${crossSessionCandidates[0].answerId}`);
+    } else if (crossSessionCandidates.length === 0) {
+      setSelectedRetestKey('');
+    }
+  }, [activeAssignment?.assignmentId, crossSessionCandidates.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleCreateAssignment = async () => {
     const picked = candidates.find((c) => `${c.sessionId}:${c.answerId}` === selectedCandidateKey);
     if (!picked) {
@@ -84,7 +125,7 @@ export function TasksPanel({
         sourceSessionId: picked.sessionId,
         sourceAnswerId: picked.answerId,
         skillId: picked.skillId,
-        resourceIds: [],
+        resourceIds: [picked.skillId],
         requiredExerciseIds: [`drill-${picked.skillId}-1`],
         dataMode: 'synthetic',
         predictedTargetScore: Math.min(0.95, Math.max(0.5, (picked.normalizedScore ?? 0.5) + 0.15)),
@@ -141,6 +182,40 @@ export function TasksPanel({
     }
   };
 
+  const handlePairRetest = async (a: LocalLearningAssignmentView) => {
+    const picked = crossSessionCandidates.find((c) => `${c.sessionId}:${c.answerId}` === selectedRetestKey);
+    if (!picked) {
+      onToast('需要先在另一场独立面试中完成同技能的不同题目，再开展配对核验。');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await bridge.pairLearningRetest({
+        operationId: `pair-${Date.now()}`,
+        assignmentId: a.assignmentId,
+        expectedVersion: a.version,
+        retestSessionId: picked.sessionId,
+        retestAnswerId: picked.answerId,
+        dataMode: a.dataMode,
+      });
+      if (!res.ok) {
+        sfx.error();
+        onToast(`${res.code}: ${res.message}`);
+        return;
+      }
+      if (res.data.retestPair?.status === 'eligible') {
+        sfx.trophy();
+        onToast('前后测配对核验通过（eligible）！');
+      } else {
+        sfx.tick();
+        onToast('已记录配对尝试：因门控条件未齐备标为 ineligible（绝不伪造提分）');
+      }
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRedeem = async (item: RewardCatalogItem) => {
     if (busy) return;
     if (rpgMeta.coinsBalance < item.cost) {
@@ -163,7 +238,7 @@ export function TasksPanel({
           sourceSessionId: picked.sessionId,
           sourceAnswerId: picked.answerId,
           skillId: picked.skillId,
-          resourceIds: [],
+          resourceIds: [picked.skillId],
           requiredExerciseIds: [`bounty-${picked.skillId}-${now}`],
           dataMode: 'synthetic',
           predictedTargetScore: Math.min(0.95, Math.max(0.55, (picked.normalizedScore ?? 0.5) + 0.15)),
@@ -251,8 +326,6 @@ export function TasksPanel({
     }
   };
 
-  const assignments = status?.available ? status.assignments : [];
-  const activeAssignment = assignments.find((a) => a.assignmentId === selectedAssignmentId) ?? assignments[0] ?? null;
   const activeReward = REWARD_CATALOG.find((r) => r.rewardId === selectedRewardId) ?? REWARD_CATALOG[0] ?? null;
 
   return (
@@ -352,7 +425,8 @@ export function TasksPanel({
                             <div>
                               <div className="split-row-title">{a.skillId}</div>
                               <div className="sub-meta" style={{ marginTop: 4 }}>
-                                核验进度 {a.summary.verifiedExerciseIds.length} / {a.summary.requiredExercises}
+                                核验 {a.summary.verifiedExerciseIds.length} / {a.summary.requiredExercises}
+                                {a.retestPair ? ` · 配对=${a.retestPair.status}` : ''}
                               </div>
                             </div>
                             <span className="rpg-pill">{a.summary.status}</span>
@@ -365,7 +439,7 @@ export function TasksPanel({
 
                 <div className="split-detail">
                   {!activeAssignment ? (
-                    <div className="tip">从左侧选择任意一条修炼悬赏查看三步推进与异题复测预检查。</div>
+                    <div className="tip">从左侧选择任意一条修炼悬赏查看三步推进与异题复测配对。</div>
                   ) : (
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
@@ -413,7 +487,7 @@ export function TasksPanel({
                       </div>
 
                       {retestPlan && (
-                        <div className="quote-rule">
+                        <div className="quote-rule" style={{ marginBottom: 16 }}>
                           <strong>异题复测预检查</strong>
                           <div style={{ marginTop: 4 }}>
                             {retestPlan.status === 'ready'
@@ -424,6 +498,67 @@ export function TasksPanel({
                           </div>
                         </div>
                       )}
+
+                      {activeAssignment.retestPair && (
+                        <div
+                          className="quote-rule"
+                          style={{
+                            marginBottom: 16,
+                            borderLeftColor: activeAssignment.retestPair.status === 'eligible' ? '#6efac3' : '#ffd675',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                            <strong>前后测配对核验结果</strong>
+                            <span className={`rpg-pill${activeAssignment.retestPair.status === 'eligible' ? '' : ' warn'}`}>
+                              {activeAssignment.retestPair.status}
+                            </span>
+                          </div>
+                          {activeAssignment.retestPair.status === 'eligible' && activeAssignment.retestPair.referenceScore !== null ? (
+                            <div style={{ marginTop: 6 }}>
+                              预测目标 {Math.round(activeAssignment.retestPair.predictedTargetScore * 100)}% → 复测参考分{' '}
+                              {Math.round(activeAssignment.retestPair.referenceScore * 100)}% · 绝对误差 |Δ|=
+                              {Math.round((activeAssignment.retestPair.absoluteError ?? 0) * 100)}%（题号{' '}
+                              {activeAssignment.retestPair.retestQuestionId}）
+                            </div>
+                          ) : (
+                            <div className="sub-meta" style={{ marginTop: 6, color: '#ffe8b5' }}>
+                              拦截原因：
+                              {activeAssignment.retestPair.reasons.map((r) => PAIR_REASON_TEXT[r] ?? r).join('；')}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div style={{ paddingTop: 14, borderTop: '1px solid rgba(105, 255, 240, 0.16)' }}>
+                        <div className="sec-title">
+                          <span>异题前后测配对（跨会话）</span>
+                          <span className="sub-meta">同技能且非原场题目</span>
+                        </div>
+                        {crossSessionCandidates.length === 0 ? (
+                          <div className="sub-meta">
+                            暂无同技能（{activeAssignment.skillId}）的跨场次无辅助回答；完成另一场含该技能的面试后即可在此执行前后测配对。
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <select
+                              className="underline-select"
+                              style={{ flex: 1, minWidth: 220 }}
+                              value={selectedRetestKey}
+                              onChange={(e) => setSelectedRetestKey(e.target.value)}
+                            >
+                              {crossSessionCandidates.map((c) => (
+                                <option key={`${c.sessionId}:${c.answerId}`} value={`${c.sessionId}:${c.answerId}`}>
+                                  {c.questionId} · {c.normalizedScore !== null ? `${Math.round(c.normalizedScore * 100)}%` : 'null'} · 会话{' '}
+                                  {c.sessionId.slice(0, 12)}
+                                </option>
+                              ))}
+                            </select>
+                            <button type="button" className="btn sm" disabled={busy} onClick={() => void handlePairRetest(activeAssignment)}>
+                              配对前后测核验 ↗
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

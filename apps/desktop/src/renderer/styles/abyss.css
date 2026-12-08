@@ -777,7 +777,7 @@ select:focus-visible {
   height: 100%;
   overflow-y: auto;
   scrollbar-color: #6bceee rgba(6, 46, 106, 0.35);
-  padding: 6px 8px 26px 0;
+  padding: 12px 10px 26px 0;
   overscroll-behavior: contain;
 }
 
@@ -1954,10 +1954,101 @@ select:focus-visible {
   transform: translateX(-50%) translateY(0);
 }
 
+/* Self-Evolution (06 Lab) & On-Demand Live/Speech Hairline Primitives */
+.evolution-stage {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.45fr) minmax(0, 1fr);
+  gap: 32px;
+  padding: 14px 0 22px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 20px;
+  align-items: start;
+}
+
+.evolution-stage > div {
+  min-width: 0;
+}
+
+.gate-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.gate-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #a9d8f2;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(105, 255, 240, 0.1);
+}
+
+.gate-item.pass {
+  color: #f0ffff;
+}
+
+.gate-item.pass .gate-mark {
+  color: #6efac3;
+  font-weight: 800;
+}
+
+.gate-item .gate-mark {
+  color: #7ea8c4;
+  font-weight: 700;
+}
+
+.ab-compare {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.ab-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 90px;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-fill.baseline {
+  background: linear-gradient(90deg, #5d8bb5, #84bce8);
+}
+
+.bar-fill.candidate {
+  background: linear-gradient(90deg, #42f5d8, #ffe8a3);
+}
+
+.live-budget-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(114, 255, 179, 0.28);
+  font-size: 12px;
+  color: #b7ffd8;
+}
+
+.speech-auth-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(105, 255, 240, 0.22);
+}
+
 @media (max-width: 960px) {
   .split-pane,
   .briefing-stage,
   .data-stage,
+  .evolution-stage,
   .form-sheet,
   .terminal-scene {
     grid-template-columns: 1fr;

@@ -42,6 +42,7 @@ export function App() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [activeReportId, setActiveReportId] = useState<string | null>(null);
   const [tasksRoleId, setTasksRoleId] = useState<RoleId>('java-backend');
+  const [labRoleId, setLabRoleId] = useState<RoleId>('java-backend');
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<DesktopRuntimeStatus | null>(null);
   const [rpgMeta, setRpgMeta] = useState<RpgMeta>(() => createDefaultRpgMeta());
@@ -412,6 +413,7 @@ export function App() {
         auditMode={rpgMeta.auditMode}
         onToast={toast}
         onGoRoles={() => navigate('roles')}
+        onOpenVault={() => setDrawer('vault')}
         onCompleted={(sid) => {
           setActiveReportId(sid);
           void syncAllRpgEvidence(activeBridge, !demoMode);
@@ -430,6 +432,10 @@ export function App() {
         onCreateTaskFromReport={(rid) => {
           if (rid) setTasksRoleId(rid);
           navigate('tasks');
+        }}
+        onOpenLab={(rid) => {
+          if (rid) setLabRoleId(rid);
+          navigate('lab');
         }}
       />
       <HistoryPanel
@@ -472,7 +478,18 @@ export function App() {
           navigate('trial');
         }}
       />
-      <LabPanel active={view === 'lab'} bridge={activeBridge} auditMode={rpgMeta.auditMode} onToast={toast} />
+      <LabPanel
+        active={view === 'lab'}
+        bridge={activeBridge}
+        initialRoleId={labRoleId}
+        demoMode={demoMode}
+        auditMode={rpgMeta.auditMode}
+        onToast={toast}
+        onGoTasks={(rid) => {
+          setTasksRoleId(rid);
+          navigate('tasks');
+        }}
+      />
       <CodexPanel
         active={view === 'codex'}
         bridge={activeBridge}

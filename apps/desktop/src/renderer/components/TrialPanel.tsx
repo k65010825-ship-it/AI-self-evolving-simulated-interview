@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DesktopBridge, HintStatusView, LocalSessionView, LocalSpeechTaskView, RpgMeta } from '../../shared/bridge.ts';
+import type { CredentialMeta, DesktopBridge, HintStatusView, LocalSessionView, LocalSpeechTaskView, RpgMeta } from '../../shared/bridge.ts';
 import type { LocalEvent } from '../../../../../packages/contracts/src/local-runtime.ts';
+import type { LocalSpeechCapability } from '../../../../../packages/contracts/src/local-speech.ts';
 import { HERO_NEON_IMG, OPERATOR_IMG } from '../lib/assets.ts';
 import { startMicRecorder, type ActiveRecorder } from '../lib/audio-recorder.ts';
 import { analyzeAnswerDraft, judgeTurn, type TurnJudgment } from '../lib/rpg-engine.ts';
@@ -12,6 +13,43 @@ interface PendingOperation {
   payload: unknown;
 }
 
+interface ParsedLiveBudget {
+  callsConsumed: number;
+  maxCalls: number;
+  usedTokens: number;
+  maxTotalTokens: number;
+  usedCostYuan: number;
+  maxCostYuan: number;
+  hasActiveGrant: boolean;
+  version: number;
+}
+
+function parseLiveBudgetSnapshot(raw: unknown): ParsedLiveBudget | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const budget = obj.budget as Record<string, unknown> | undefined;
+  const totals = obj.totals as Record<string, unknown> | undefined;
+  if (!budget || !totals) return null;
+  const limits = (budget.limits ?? {}) as Record<string, unknown>;
+  const callsConsumed = Number(totals.callsConsumed ?? 0);
+  const maxCalls = Number(limits.maxCalls ?? 24);
+  const usedTokens = Number(totals.usedTokens ?? 0) + Number(totals.heldTokens ?? 0);
+  const maxTotalTokens = Number(limits.maxTotalTokens ?? 120000);
+  const usedCostMicros = Number(totals.usedCostMicros ?? 0) + Number(totals.heldCostMicros ?? 0);
+  const maxCostMicros = Number(limits.maxCostMicros ?? 5_000_000);
+  const version = Number(obj.version ?? 0);
+  return {
+    callsConsumed,
+    maxCalls,
+    usedTokens,
+    maxTotalTokens,
+    usedCostYuan: usedCostMicros / 1_000_000,
+    maxCostYuan: maxCostMicros / 1_000_000,
+    hasActiveGrant: Boolean(obj.grant),
+    version: Number.isFinite(version) ? version : 0,
+  };
+}
+
 export function TrialPanel({
   active,
   bridge,
@@ -21,6 +59,7 @@ export function TrialPanel({
   onToast,
   onCompleted,
   onGoRoles,
+  onOpenVault,
 }: {
   active: boolean;
   bridge: DesktopBridge;
@@ -30,9 +69,11 @@ export function TrialPanel({
   onToast: (msg: string) => void;
   onCompleted: (sessionId: string) => void;
   onGoRoles: () => void;
+  onOpenVault: () => void;
 }) {
   const [session, setSession] = useState<LocalSessionView | null>(null);
   const [hintStatus, setHintStatus] = useState<HintStatusView | null>(null);
+  const [liveBudget, setLiveBudget] = useState<ParsedLiveBudget | null>(null);
   const [hintText, setHintText] = useState('每题默认含 2 次免费提示，不扣试炼币。');
   const [answerText, setAnswerText] = useState('');
   const [followUpText, setFollowUpText] = useState('');
@@ -41,6 +82,7 @@ export function TrialPanel({
     '[READY] local-sqlite v4 formal storage & hints attached',
   ]);
   const [busy, setBusy] = useState(false);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [pendingOp, setPendingOp] = useState<PendingOperation | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(0);
 
@@ -49,6 +91,7 @@ export function TrialPanel({
   const [typedQuestion, setTypedQuestion] = useState('');
   const [micLevel, setMicLevel] = useState(0);
 
+  // Speech & on-demand auth states
   const recorderRef = useRef<ActiveRecorder | null>(null);
   const ttsAudioUrlRef = useRef<string | null>(null);
   const lastSeenAnswerIdRef = useRef<string | null>(null);
@@ -58,6 +101,10 @@ export function TrialPanel({
   const [transcriptDraft, setTranscriptDraft] = useState('');
   const [ttsJobId, setTtsJobId] = useState<string | null>(null);
   const [ttsAudioUrl, setTtsAudioUrl] = useState<string | null>(null);
+  const [speechAuthOpen, setSpeechAuthOpen] = useState(false);
+  const [speechCap, setSpeechCap] = useState<LocalSpeechCapability>('asr');
+  const [speechCreds, setSpeechCreds] = useState<CredentialMeta[]>([]);
+  const [speechCredRef, setSpeechCredRef] = useState('');
 
   const appendLog = useCallback((line: string) => {
     setTerminalLines((prev) => [...prev.slice(-7), line]);
@@ -68,6 +115,12 @@ export function TrialPanel({
       const [sRes, hRes] = await Promise.all([bridge.getSession(targetId), bridge.getHintStatus(targetId)]);
       if (sRes.ok) {
         setSession(sRes.data);
+        if (sRes.data.mode === 'live') {
+          const bRes = await bridge.getLiveBudget(targetId);
+          if (bRes.ok) setLiveBudget(parseLiveBudgetSnapshot(bRes.data));
+        } else {
+          setLiveBudget(null);
+        }
         const la = sRes.data.lastAnswer;
         const marker = la ? `${la.answerId}:${la.status}:${la.normalizedScore ?? 'null'}:${sRes.data.needsClarification}` : null;
         if (la && marker && marker !== lastSeenAnswerIdRef.current) {
@@ -99,8 +152,20 @@ export function TrialPanel({
     lastSeenAnswerIdRef.current = null;
     setJudgment(null);
     setCombo(0);
+    setSpeechAuthOpen(false);
     void refreshSession(sessionId);
   }, [active, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!speechAuthOpen) return;
+    void bridge.listCredentials().then((res) => {
+      if (!res.ok) return;
+      setSpeechCreds(res.data);
+      const match = res.data.find((c) => c.capability === speechCap);
+      if (match) setSpeechCredRef(match.ref);
+      else setSpeechCredRef('');
+    });
+  }, [speechAuthOpen, speechCap, bridge]);
 
   useEffect(() => {
     const fullText = session?.question?.text ?? '';
@@ -170,6 +235,7 @@ export function TrialPanel({
         onToast(`${res.code}: ${res.message}`);
         return;
       }
+      setActiveJobId(res.data.jobId);
       const job = await bridge.waitForJob(res.data.jobId);
       if (!job.ok) {
         sfx.error();
@@ -185,6 +251,35 @@ export function TrialPanel({
       }
       setPendingOp(null);
       await onDone?.();
+      await refreshSession(session.sessionId);
+    } finally {
+      setActiveJobId(null);
+      setBusy(false);
+    }
+  };
+
+  const handleCancelActiveJob = async () => {
+    if (!activeJobId) return;
+    const res = await bridge.cancelJob(activeJobId);
+    if (!res.ok) {
+      onToast(`${res.code}: ${res.message}`);
+      return;
+    }
+    sfx.tick();
+    onToast(`已请求取消当前任务 (${res.data.status})`);
+  };
+
+  const handleRevokeLive = async () => {
+    if (!session || !liveBudget || busy) return;
+    setBusy(true);
+    try {
+      const res = await bridge.revokeLive({ sessionId: session.sessionId, expectedVersion: liveBudget.version });
+      if (!res.ok) {
+        onToast(`${res.code}: ${res.message}`);
+        return;
+      }
+      sfx.tick();
+      onToast('已立即撤销本场 Live 在线模型授权，凭证不再下发。');
       await refreshSession(session.sessionId);
     } finally {
       setBusy(false);
@@ -340,6 +435,7 @@ export function TrialPanel({
         onToast(`${asr.code}: ${asr.message}`);
         return;
       }
+      setActiveJobId(asr.data.jobId);
       await bridge.waitForJob(asr.data.jobId);
       const taskRes = await bridge.getSpeechTask(asr.data.jobId);
       if (!taskRes.ok) {
@@ -352,6 +448,7 @@ export function TrialPanel({
     } catch (error) {
       onToast(error instanceof Error ? error.message : '语音编码或上传失败');
     } finally {
+      setActiveJobId(null);
       setBusy(false);
     }
   };
@@ -376,15 +473,88 @@ export function TrialPanel({
         onToast(`${res.code}: ${res.message}`);
         return;
       }
+      setActiveJobId(res.data.jobId);
       const job = await bridge.waitForJob(res.data.jobId);
       if (job.ok && job.data.status === 'completed') {
         setSpeechTask(null);
         setTranscriptDraft('');
         appendLog('speech.confirm -> scored without duplicate session.answer');
       } else {
-        onToast(job.ok ? `语音评分未完成 (${job.data.status})` : `${job.code}: ${job.message}`);
+        const latestTask = await bridge.getSpeechTask(speechTask.jobId);
+        if (latestTask.ok) setSpeechTask(latestTask.data);
+        onToast(job.ok ? `语音评分未完成 (${job.data.status})，可点击重试` : `${job.code}: ${job.message}`);
       }
       await refreshSession(session.sessionId);
+    } finally {
+      setActiveJobId(null);
+      setBusy(false);
+    }
+  };
+
+  const handleRetrySpeechAnswer = async () => {
+    if (!session || !speechTask || busy) return;
+    setBusy(true);
+    try {
+      const opId = pendingOp?.kind === 'speechRetry' ? pendingOp.operationId : `sp-retry-${Date.now()}`;
+      setPendingOp({ kind: 'speechRetry', operationId: opId, payload: { jobId: speechTask.jobId } });
+      const res = await bridge.retrySpeechAnswer({
+        operationId: opId,
+        jobId: speechTask.jobId,
+        expectedRevision: session.revision,
+      });
+      if (!res.ok) {
+        sfx.error();
+        onToast(`${res.code}: ${res.message}`);
+        return;
+      }
+      setActiveJobId(res.data.jobId);
+      const job = await bridge.waitForJob(res.data.jobId);
+      if (job.ok && job.data.status === 'completed') {
+        setPendingOp(null);
+        setSpeechTask(null);
+        setTranscriptDraft('');
+        onToast('语音答案重试评分已完成！');
+      } else {
+        onToast(job.ok ? `重试后任务状态 ${job.data.status}` : `${job.code}: ${job.message}`);
+      }
+      await refreshSession(session.sessionId);
+    } finally {
+      setActiveJobId(null);
+      setBusy(false);
+    }
+  };
+
+  const handleAuthorizeSpeech = async () => {
+    if (!session || busy) return;
+    if (!speechCredRef) {
+      onToast(`请先在系统凭证库保存至少一条 ${speechCap.toUpperCase()} 凭证。`);
+      onOpenVault();
+      return;
+    }
+    setBusy(true);
+    try {
+      const bRes = await bridge.getSpeechBudget(session.sessionId);
+      let expectedVersion = 0;
+      if (bRes.ok && bRes.data && typeof bRes.data === 'object') {
+        const bObj = bRes.data as Record<string, unknown>;
+        if (typeof bObj.version === 'number') expectedVersion = bObj.version;
+      }
+      const res = await bridge.authorizeSpeech({
+        sessionId: session.sessionId,
+        capability: speechCap,
+        grantId: `sp-grant-${Date.now()}`,
+        credentialRef: speechCredRef,
+        expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+        expectedVersion,
+      });
+      if (!res.ok) {
+        sfx.error();
+        onToast(`${res.code}: ${res.message}`);
+        return;
+      }
+      sfx.confirm();
+      onToast(`已授权本场 ${speechCap.toUpperCase()} 语音能力（2 小时有限期）`);
+      setSpeechAuthOpen(false);
     } finally {
       setBusy(false);
     }
@@ -403,6 +573,7 @@ export function TrialPanel({
         onToast(`${start.code}: ${start.message}`);
         return;
       }
+      setActiveJobId(start.data.jobId);
       await bridge.waitForJob(start.data.jobId);
       const audioRes = await bridge.readTtsAudio(start.data.jobId);
       if (!audioRes.ok) {
@@ -420,6 +591,7 @@ export function TrialPanel({
       setTtsAudioUrl(nextUrl);
       appendLog(`[TTS] ready 24kHz WAV (${blob.size} bytes)`);
     } finally {
+      setActiveJobId(null);
       setBusy(false);
     }
   };
@@ -453,6 +625,10 @@ export function TrialPanel({
   const bossShieldPct = Math.max(0, Math.round(((totalTarget - Math.min(totalTarget, completedRounds)) / totalTarget) * 100));
   const currentDraft = session?.needsClarification ? followUpText : answerText;
   const draftSignals = analyzeAnswerDraft(currentDraft);
+  const matchingSpeechCreds = speechCreds.filter((c) => c.capability === speechCap);
+  const speechNeedsRetry = Boolean(
+    speechTask && (speechTask.status === 'failed' || speechTask.status === 'interrupted' || speechTask.errorCode),
+  );
 
   return (
     <section className={`panel${active ? ' active' : ''}`} id="trial">
@@ -489,6 +665,21 @@ export function TrialPanel({
       ) : (
         <div className="terminal-scene">
           <div className="terminal-main">
+            {session.mode === 'live' && liveBudget && (
+              <div className="live-budget-strip">
+                <span>
+                  LIVE 预算：{liveBudget.callsConsumed}/{liveBudget.maxCalls} 次 · {liveBudget.usedTokens}/{liveBudget.maxTotalTokens} tokens · ¥
+                  {liveBudget.usedCostYuan.toFixed(4)} / ¥{liveBudget.maxCostYuan.toFixed(2)}
+                  {!liveBudget.hasActiveGrant ? '（授权已撤销）' : ''}
+                </span>
+                {liveBudget.hasActiveGrant && (
+                  <button type="button" className="util-btn" disabled={busy} onClick={() => void handleRevokeLive()}>
+                    撤销 Live 授权
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="boss-hud-bar">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: '#9cf6ff' }}>
                 <span>
@@ -630,6 +821,14 @@ export function TrialPanel({
                 >
                   {recording ? `⏹ 停止录音 (${recordElapsed}s / 120s)` : '🎙 语音作答'}
                 </button>
+                <button
+                  type="button"
+                  className={`util-btn${speechAuthOpen ? ' active' : ''}`}
+                  disabled={busy}
+                  onClick={() => setSpeechAuthOpen((v) => !v)}
+                >
+                  语音授权
+                </button>
                 {recording && (
                   <div className="rms-bars" aria-label="麦克风实时音量波形">
                     {[0.45, 0.75, 1, 0.85, 0.65, 0.95, 0.7, 0.5, 0.9, 0.6].map((coef, i) => (
@@ -657,6 +856,44 @@ export function TrialPanel({
                   </>
                 )}
               </div>
+
+              {speechAuthOpen && (
+                <div className="speech-auth-bar">
+                  <select
+                    className="underline-select"
+                    style={{ width: 96, padding: '4px 6px', fontSize: 12 }}
+                    value={speechCap}
+                    onChange={(e) => setSpeechCap(e.target.value as LocalSpeechCapability)}
+                  >
+                    <option value="asr">ASR 转写</option>
+                    <option value="tts">TTS 播报</option>
+                  </select>
+                  {matchingSpeechCreds.length === 0 ? (
+                    <button type="button" className="btn secondary sm" onClick={onOpenVault}>
+                      先保存 {speechCap.toUpperCase()} 凭证
+                    </button>
+                  ) : (
+                    <>
+                      <select
+                        className="underline-select"
+                        style={{ flex: 1, minWidth: 160, padding: '4px 6px', fontSize: 12 }}
+                        value={speechCredRef}
+                        onChange={(e) => setSpeechCredRef(e.target.value)}
+                      >
+                        {matchingSpeechCreds.map((c) => (
+                          <option key={c.ref} value={c.ref}>
+                            {c.label} ({c.ref})
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" className="btn sm" disabled={busy} onClick={() => void handleAuthorizeSpeech()}>
+                        授权本场 (2h)
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
               {speechTask && (
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
@@ -666,9 +903,15 @@ export function TrialPanel({
                     onChange={(e) => setTranscriptDraft(e.target.value)}
                     placeholder="请核对或微调语音转写文本"
                   />
-                  <button type="button" className="btn sm" disabled={busy || !transcriptDraft.trim()} onClick={() => void handleConfirmSpeech()}>
-                    确认语音提交
-                  </button>
+                  {speechNeedsRetry ? (
+                    <button type="button" className="btn sm" disabled={busy} onClick={() => void handleRetrySpeechAnswer()}>
+                      重试语音评分 ({speechTask.errorCode ?? speechTask.status}) ↗
+                    </button>
+                  ) : (
+                    <button type="button" className="btn sm" disabled={busy || !transcriptDraft.trim()} onClick={() => void handleConfirmSpeech()}>
+                      确认语音提交
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -708,6 +951,11 @@ export function TrialPanel({
               >
                 {completedRounds === 0 ? '至少答 1 题可结算' : '结算战报'}
               </button>
+              {busy && activeJobId && (
+                <button type="button" className="util-btn" onClick={() => void handleCancelActiveJob()}>
+                  取消当前任务
+                </button>
+              )}
             </div>
           </div>
 

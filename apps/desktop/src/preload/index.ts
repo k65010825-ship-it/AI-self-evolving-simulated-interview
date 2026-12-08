@@ -51,6 +51,7 @@ const bridge: DesktopBridge = {
   getExperimentStatus: (roleId) => invoke('getExperimentStatus', roleId),
   evaluateExperiment: (input) => invoke('evaluateExperiment', input),
   rollbackExperiment: (input) => invoke('rollbackExperiment', input),
+  runRsiSandbox: (roleId) => invoke('runRsiSandbox', roleId),
 
   authorizeLive: (input) => invoke('authorizeLive', input),
   revokeLive: (input) => invoke('revokeLive', input),

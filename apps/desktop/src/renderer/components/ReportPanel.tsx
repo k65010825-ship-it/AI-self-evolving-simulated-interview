@@ -53,6 +53,7 @@ export function ReportPanel({
   onToast,
   onRestartRoles,
   onCreateTaskFromReport,
+  onOpenLab,
 }: {
   active: boolean;
   bridge: DesktopBridge;
@@ -63,6 +64,7 @@ export function ReportPanel({
   onToast: (msg: string) => void;
   onRestartRoles: () => void;
   onCreateTaskFromReport: (roleId?: RoleId) => void;
+  onOpenLab: (roleId?: RoleId) => void;
 }) {
   const [report, setReport] = useState<LocalReportView | null>(null);
   const [sessionMeta, setSessionMeta] = useState<LocalSessionView | null>(null);
@@ -389,9 +391,14 @@ export function ReportPanel({
                 >
                   下一页 →
                 </button>
-                <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={onRestartRoles}>
-                  继续挑战新面试 ↗
-                </button>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginLeft: 'auto', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn secondary sm" onClick={() => onOpenLab(inferredRoleId)}>
+                    查看本场策略反思 →
+                  </button>
+                  <button type="button" className="btn" onClick={onRestartRoles}>
+                    继续挑战新面试 ↗
+                  </button>
+                </div>
               </div>
 
               {report.studyPlan.length > 0 && (

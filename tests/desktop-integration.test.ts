@@ -271,20 +271,56 @@ test('Desktop IPC handlers integrate real Agent v4 stdio sidecar, WAV upload, le
       sourceSessionId: targetCandidate.sessionId,
       sourceAnswerId: targetCandidate.answerId,
       skillId: targetCandidate.skillId,
-      resourceIds: [],
+      resourceIds: [targetCandidate.skillId],
       requiredExerciseIds: ['ex-conc-1'],
       dataMode: 'synthetic',
       predictedTargetScore: 0.7,
     });
     expect(createdLearn.ok).toBe(true);
     if (!createdLearn.ok) throw Error(createdLearn.code);
+    const clickedLearn = await handlers.recordLearningEvent({
+      operationId: 'dsk-learn-click-1',
+      assignmentId: createdLearn.data.assignmentId,
+      expectedVersion: createdLearn.data.version,
+      event: { id: 'ev-click-1', occurredAt: Date.now(), kind: 'resource_clicked', resourceId: targetCandidate.skillId },
+    });
+    expect(clickedLearn.ok).toBe(true);
+    if (!clickedLearn.ok) throw Error(clickedLearn.code);
     const recordedLearn = await handlers.recordLearningEvent({
       operationId: 'dsk-learn-ev-1',
       assignmentId: createdLearn.data.assignmentId,
-      expectedVersion: createdLearn.data.version,
+      expectedVersion: clickedLearn.data.version,
       event: { id: 'ev-1', occurredAt: Date.now(), kind: 'self_reported_complete' },
     });
     expect(recordedLearn.ok).toBe(true);
+
+    const evalReal = await handlers.evaluateExperiment({
+      operationId: 'dsk-exp-eval-1',
+      experimentId: 'exp-java-backend-local',
+      roleId: 'java-backend',
+      sourceSessionId: sessionId,
+      nextSessionId: 'next-preview-check-1',
+      developmentGroupIds: [],
+      developmentSessionIds: [],
+    });
+    expect(evalReal.ok && evalReal.data.productionPublished === false && evalReal.data.deploymentStatus === 'not_published').toBe(true);
+
+    const rsiSandbox = await handlers.runRsiSandbox('java-backend');
+    expect(rsiSandbox.ok).toBe(true);
+    if (!rsiSandbox.ok) throw Error(rsiSandbox.code);
+    expect(rsiSandbox.data.liveModelCalls).toBe(0);
+    expect(rsiSandbox.data.productionPublished).toBe(false);
+    expect(rsiSandbox.data.deploymentStatus).toBe('not_published');
+    expect(rsiSandbox.data.status).toBe('evaluated_activated_offline');
+    expect(rsiSandbox.data.change?.from).toBe(2);
+    expect(rsiSandbox.data.change?.to).toBe(1);
+    expect(rsiSandbox.data.evaluation?.baselineMatched).toBe(2);
+    expect(rsiSandbox.data.evaluation?.candidateMatched).toBe(4);
+    expect(rsiSandbox.data.evaluation?.delta).toBe(0.5);
+    expect(rsiSandbox.data.evaluation?.regressions).toBe(0);
+    expect(rsiSandbox.data.isolation.overlapCount).toBe(0);
+    expect(rsiSandbox.data.rollbackVerified?.status).toBe('rolled_back');
+    expect(rsiSandbox.data.rollbackVerified?.restoredDepth).toBe(2);
 
     const expStatus = await handlers.getExperimentStatus('java-backend');
     expect(expStatus.ok && expStatus.data.available && expStatus.data.deploymentStatus === 'not_published').toBe(true);

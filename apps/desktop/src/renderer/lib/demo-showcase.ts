@@ -1,6 +1,8 @@
+import type { LocalExperimentStatus } from '../../../../../packages/contracts/src/local-experiment.ts';
+import type { LocalAnswerPage, LocalProfileView, LocalReflectionListView, LocalReportView } from '../../../../../packages/contracts/src/local-presentation.ts';
+import type { LocalLearningAssignmentView } from '../../../../../packages/contracts/src/local-learning.ts';
 import type { RoleId } from '../../../../../packages/contracts/src/tools.ts';
-import type { DesktopBridge, LearningSourceCandidate, LocalSessionView } from '../../shared/bridge.ts';
-import type { LocalAnswerPage, LocalProfileView, LocalReportView } from '../../../../../packages/contracts/src/local-presentation.ts';
+import type { DesktopBridge, LearningSourceCandidate, LocalSessionView, RsiSandboxRunResult } from '../../shared/bridge.ts';
 import {
   applyCoinEarn,
   applyCoinRedeem,
@@ -21,6 +23,10 @@ const DEMO_ANSWER_2_TEXT =
   '高并发缓存击穿可以通过互斥锁重建配合逻辑过期时间，并对空值短 TTL 兜底，避免热点 Key 失效瞬间流量直接打穿数据库。';
 const DEMO_ANSWER_3_TEXT =
   '我认为这里需要看场景判断具体并发策略，先用锁保护关键路径再根据压测结果调整重试次数。';
+const DEMO_CH1_ANSWER_1_TEXT =
+  'MySQL InnoDB 在可重复读隔离级别下依靠 MVCC ReadView 解决快照读幻读，针对当前读通过临键锁（Next-Key Lock）锁住记录与间隙范围阻断并发插入。';
+const DEMO_CH1_ANSWER_2_TEXT =
+  '秒杀场景应在网关与服务层采用令牌桶配合 Redis 预扣减，并以静态降级页兜底核心下单链路。';
 
 const DEMO_JAVA_ANSWERS: LocalAnswerPage = {
   presentationVersion: 1,
@@ -145,6 +151,80 @@ const DEMO_JAVA_ANSWERS: LocalAnswerPage = {
   ],
 };
 
+const DEMO_JAVA_CH1_ANSWERS: LocalAnswerPage = {
+  presentationVersion: 1,
+  sessionId: JAVA_BOSS_SESSION,
+  revision: 5,
+  offset: 0,
+  limit: 5,
+  total: 2,
+  nextOffset: null,
+  items: [
+    {
+      questionId: 'java-db-conc-09',
+      questionText: 'MySQL InnoDB 可重复读隔离级别下如何通过 MVCC 与间隙锁抑制幻读？',
+      answerId: 'demo-ch1-ans-1',
+      status: 'scored',
+      reason: null,
+      rubricVersion: 'rubric-db@1.0',
+      scope: 'technical-content',
+      semanticSupport: 'not_verified',
+      normalizedScore: 0.78,
+      evidenceMode: 'offline-fixture',
+      strengths: ['准确区分快照读 ReadView 与当前读 Next-Key Lock 锁范围'],
+      improvements: ['可进一步分析唯一索引等值命中时 Next-Key 退化为记录锁的边界'],
+      feedbackStatus: 'draft-unverified',
+      withheldFeedbackCount: 0,
+      criteria: [
+        { id: 'c7', label: 'MVCC 与锁协同机理', dimension: 'correctness', score: 0.8, maxScore: 1, action: null },
+        { id: 'c8', label: '锁退化边界条件', dimension: 'depth', score: 0.76, maxScore: 1, action: null },
+      ],
+      evidence: [
+        {
+          id: 'ev-ch1-1',
+          answerId: 'demo-ch1-ans-1',
+          start: 0,
+          end: 36,
+          excerpt: DEMO_CH1_ANSWER_1_TEXT.slice(0, 36),
+          truncated: true,
+        },
+      ],
+      evidenceOmitted: 0,
+    },
+    {
+      questionId: 'java-design-08',
+      questionText: '高并发秒杀系统如何设计限流阈值与降级兜底方案？',
+      answerId: 'demo-ch1-ans-2',
+      status: 'scored',
+      reason: null,
+      rubricVersion: 'rubric-design@1.0',
+      scope: 'technical-content',
+      semanticSupport: 'not_verified',
+      normalizedScore: 0.72,
+      evidenceMode: 'offline-fixture',
+      strengths: ['给出多层令牌桶限流与静态降级页兜底路径'],
+      improvements: ['建议补充限流阈值压测标定与熔断半开恢复策略'],
+      feedbackStatus: 'draft-unverified',
+      withheldFeedbackCount: 0,
+      criteria: [
+        { id: 'c9', label: '削峰与隔离架构', dimension: 'logic', score: 0.74, maxScore: 1, action: null },
+        { id: 'c10', label: '异常兜底与恢复', dimension: 'depth', score: 0.7, maxScore: 1, action: null },
+      ],
+      evidence: [
+        {
+          id: 'ev-ch1-2',
+          answerId: 'demo-ch1-ans-2',
+          start: 0,
+          end: 32,
+          excerpt: DEMO_CH1_ANSWER_2_TEXT.slice(0, 32),
+          truncated: true,
+        },
+      ],
+      evidenceOmitted: 0,
+    },
+  ],
+};
+
 const DEMO_JAVA_REPORT: LocalReportView = {
   presentationVersion: 1,
   sessionId: JAVA_REPORT_SESSION,
@@ -221,13 +301,13 @@ const DEMO_SESSIONS: LocalSessionView[] = [
     mode: 'offline-fixture',
     authorizationStatus: 'not-required',
     question: null,
-    submittedCount: 4,
-    scoredCount: 4,
+    submittedCount: 2,
+    scoredCount: 2,
     unscoredCount: 0,
     needsClarification: false,
     clarification: null,
     lastAnswer: null,
-    answeredCount: 4,
+    answeredCount: 2,
     priorEvidenceCount: 0,
     report: null,
     lastOperation: null,
@@ -261,10 +341,10 @@ function buildDemoProfile(roleId: RoleId): LocalProfileView {
           endedAt: NOW - 2 * DAY + 900_000,
           policyVersion: 'local-v4-java-backend',
           evidenceMode: 'offline-fixture',
-          scoredAnswers: 4,
-          independentQuestions: 4,
+          scoredAnswers: 2,
+          independentQuestions: 2,
           rubricScope: 'technical-content',
-          skillScores: [{ skillId: 'java-jvm', label: 'Java 与 JVM', averageScore: 0.72, rubricVersions: ['rubric-jvm@1.0'], assistedCount: 0 }],
+          skillScores: [{ skillId: 'java-db-conc', label: '数据库与并发', averageScore: 0.78, rubricVersions: ['rubric-db@1.0'], assistedCount: 0 }],
         },
         {
           sessionId: JAVA_REPORT_SESSION,
@@ -304,6 +384,194 @@ function buildDemoProfile(roleId: RoleId): LocalProfileView {
   };
 }
 
+function buildDemoReflections(roleId: RoleId): LocalReflectionListView {
+  const items: LocalReflectionListView['items'] =
+    roleId === 'java-backend'
+      ? [
+          {
+            sessionId: JAVA_REPORT_SESSION,
+            generatedAt: NOW - DAY,
+            policyVersion: 'local-v4-java-backend',
+            evidenceMode: 'offline-fixture',
+            metrics: {
+              skillCoverage: { numerator: 3, denominator: 6, value: 0.5 },
+              repeatRate: { numerator: 0, denominator: 4, value: 0 },
+              planAdherence: { numerator: 3, denominator: 3, value: 1 },
+              longestSkillRun: 3,
+            },
+            findings: [{ code: 'coverage_gap', count: 4 }],
+            candidate: {
+              id: 'depth-1-demo-java',
+              baselineId: 'local-v4-java-backend',
+              changes: [{ parameter: 'maxFollowupDepth', from: 2, to: 1, reason: 'coverage_gap_after_long_skill_run' }],
+            },
+            planning: { version: 'catalog-unseen-v1', fallbackCount: 0, issuedCount: 4 },
+          },
+          {
+            sessionId: JAVA_BOSS_SESSION,
+            generatedAt: NOW - 2 * DAY,
+            policyVersion: 'local-v4-java-backend',
+            evidenceMode: 'offline-fixture',
+            metrics: {
+              skillCoverage: { numerator: 5, denominator: 6, value: 5 / 6 },
+              repeatRate: { numerator: 0, denominator: 2, value: 0 },
+              planAdherence: { numerator: 1, denominator: 1, value: 1 },
+              longestSkillRun: 1,
+            },
+            findings: [],
+            candidate: null,
+            planning: { version: 'catalog-unseen-v1', fallbackCount: 0, issuedCount: 2 },
+          },
+        ]
+      : [
+          {
+            sessionId: 'demo-web-ch1',
+            generatedAt: NOW - DAY,
+            policyVersion: 'local-v4-web-frontend',
+            evidenceMode: 'offline-fixture',
+            metrics: {
+              skillCoverage: { numerator: 2, denominator: 6, value: 2 / 6 },
+              repeatRate: { numerator: 0, denominator: 3, value: 0 },
+              planAdherence: { numerator: 2, denominator: 2, value: 1 },
+              longestSkillRun: 3,
+            },
+            findings: [{ code: 'coverage_gap', count: 3 }],
+            candidate: {
+              id: 'depth-1-demo-web',
+              baselineId: 'local-v4-web-frontend',
+              changes: [{ parameter: 'maxFollowupDepth', from: 2, to: 1, reason: 'coverage_gap_after_long_skill_run' }],
+            },
+            planning: { version: 'catalog-unseen-v1', fallbackCount: 0, issuedCount: 3 },
+          },
+        ];
+
+  return {
+    presentationVersion: 1,
+    roleId,
+    generatedAt: NOW,
+    sourceDigest: 'd'.repeat(64),
+    deploymentStatus: 'not_published',
+    calibration: {
+      status: 'unavailable',
+      mae: null,
+      minimumPairs: 8,
+      minimumStudents: 2,
+      reason: '单机演示数据不包含跨学生配对校准样本（仅内存展示双层进化能力）。',
+    },
+    page: { offset: 0, limit: 20, total: items.length, nextOffset: null },
+    items,
+  };
+}
+
+function buildDemoSandboxResult(roleId: RoleId): RsiSandboxRunResult {
+  const baselineId = `rsi-baseline-${roleId}`;
+  const candidateId = `depth-1-demo-${roleId}`;
+  return {
+    roleId,
+    sourceCatalogMode: 'hand-authored-synthetic',
+    evidenceMode: 'synthetic',
+    scope: 'offline-experiment',
+    productionPublished: false,
+    deploymentStatus: 'not_published',
+    liveModelCalls: 0,
+    experimentId: `sandbox-rsi-${roleId}`,
+    sourceSessionId: `rsi-source-${roleId}-demo`,
+    metrics: {
+      skillCoverage: { numerator: 1, denominator: 3, value: 1 / 3 },
+      repeatRate: { numerator: 0, denominator: 3, value: 0 },
+      planAdherence: { numerator: 2, denominator: 2, value: 1 },
+      longestSkillRun: 3,
+    },
+    findings: [{ code: 'coverage_gap', count: 3 }],
+    change: { parameter: 'maxFollowupDepth', from: 2, to: 1, reason: 'coverage_gap_after_long_skill_run' },
+    baselinePolicyId: baselineId,
+    candidatePolicyId: candidateId,
+    activeBefore: baselineId,
+    activeAfter: candidateId,
+    oldDepth: 2,
+    previewDepth: 1,
+    previewNextSessionId: `sandbox-next-${roleId}`,
+    isolation: {
+      developmentGroupIds: [`development-sandbox-${roleId}`],
+      validationGroupIds: ['validation-depth-family', 'validation-turn-family', 'validation-wrap-family'],
+      overlapCount: 0,
+    },
+    status: 'evaluated_activated_offline',
+    evaluation: {
+      suiteVersion: 'synthetic-policy-v1',
+      baselineMatched: 2,
+      candidateMatched: 4,
+      total: 4,
+      baselineRate: 0.5,
+      candidateRate: 1,
+      delta: 0.5,
+      regressions: 0,
+      reasons: [],
+      cases: [
+        {
+          id: 'depth-a',
+          groupId: 'validation-depth-family',
+          expectedAction: 'switch_skill',
+          expectedSkill: 'secondary',
+          baselineAction: 'followup',
+          baselineSkill: 'primary',
+          candidateAction: 'switch_skill',
+          candidateSkill: 'secondary',
+          baselineMatched: false,
+          candidateMatched: true,
+        },
+        {
+          id: 'depth-b',
+          groupId: 'validation-depth-family',
+          expectedAction: 'switch_skill',
+          expectedSkill: 'secondary',
+          baselineAction: 'followup',
+          baselineSkill: 'primary',
+          candidateAction: 'switch_skill',
+          candidateSkill: 'secondary',
+          baselineMatched: false,
+          candidateMatched: true,
+        },
+        {
+          id: 'wrap',
+          groupId: 'validation-wrap-family',
+          expectedAction: 'finish',
+          expectedSkill: null,
+          baselineAction: 'finish',
+          baselineSkill: null,
+          candidateAction: 'finish',
+          candidateSkill: null,
+          baselineMatched: true,
+          candidateMatched: true,
+        },
+        {
+          id: 'turn',
+          groupId: 'validation-turn-family',
+          expectedAction: 'finish',
+          expectedSkill: null,
+          baselineAction: 'finish',
+          baselineSkill: null,
+          candidateAction: 'finish',
+          candidateSkill: null,
+          baselineMatched: true,
+          candidateMatched: true,
+        },
+      ],
+    },
+    explanation: {
+      trigger: '本场覆盖 1/3 个相关技能，最长连续 3 题集中于同一技能，提出将 maxFollowupDepth 从 2 降至 1 的受限候选。',
+      decision: '合成验证集动作/技能匹配从 2/4 提升至 4/4（+50%，0 回归）；仅在离线实验环境预览激活。',
+      publication: '已结束场次策略保持不变；下一场仅离线 pin 预览，不发布正式策略。',
+    },
+    rollbackVerified: {
+      targetPolicyId: baselineId,
+      restoredDepth: 2,
+      registryVersionAfter: 2,
+      status: 'rolled_back',
+    },
+  };
+}
+
 export function createInitialDemoMeta(): RpgMeta {
   let meta = createDefaultRpgMeta();
   meta = {
@@ -339,6 +607,82 @@ export function createInitialDemoMeta(): RpgMeta {
 export function createDemoShowcaseBridge(fallbackBridge: DesktopBridge): DesktopBridge {
   let demoMeta = createInitialDemoMeta();
 
+  const demoAssignments: Record<RoleId, LocalLearningAssignmentView[]> = {
+    'java-backend': [
+      {
+        assignmentId: 'demo-assign-1',
+        roleId: 'java-backend',
+        skillId: 'database-concurrency',
+        version: 3,
+        dataMode: 'synthetic',
+        summary: {
+          status: 'verified_complete',
+          verifiedExerciseIds: ['drill-db-1'],
+          requiredExercises: 1,
+          verifiedCompleteAt: NOW - DAY,
+        },
+        predictionId: 'pred-demo-1',
+        sourceSessionId: JAVA_REPORT_SESSION,
+        sourceAnswerId: 'demo-ans-3',
+        validUntil: NOW + 5 * DAY,
+        retestPair: {
+          kind: 'uncommitted-performance-pair',
+          userId: 'demo-showcase-readonly',
+          roleId: 'java-backend',
+          assignmentId: 'demo-assign-1',
+          predictionId: 'pred-demo-1',
+          skillId: 'database-concurrency',
+          status: 'eligible',
+          reasons: [],
+          dataMode: 'synthetic',
+          predictorVersion: 'local-predictor-v1',
+          target: {
+            difficulty: 2,
+            rubric: {
+              id: 'rubric-db',
+              version: '1.0',
+              roleId: 'java-backend',
+              scope: 'technical-content',
+              criteria: [{ id: 'c', maxScore: 4, weight: 1, required: true, description: '数据库并发控制' }],
+            },
+          },
+          sourceSessionId: JAVA_REPORT_SESSION,
+          retestSessionId: JAVA_BOSS_SESSION,
+          retestAnswerId: 'demo-ch1-ans-1',
+          retestQuestionId: 'java-db-conc-09',
+          predictedTargetScore: 0.68,
+          referenceScore: 0.78,
+          referenceReviewId: 'demo-ref-synth-1',
+          absoluteError: Math.abs(0.78 - 0.68),
+        },
+      },
+      {
+        assignmentId: 'demo-assign-2',
+        roleId: 'java-backend',
+        skillId: 'project-design',
+        version: 1,
+        dataMode: 'synthetic',
+        summary: {
+          status: 'in_progress',
+          verifiedExerciseIds: [],
+          requiredExercises: 1,
+          verifiedCompleteAt: null,
+        },
+        predictionId: 'pred-demo-2',
+        sourceSessionId: JAVA_REPORT_SESSION,
+        sourceAnswerId: 'demo-ans-2',
+        validUntil: NOW + 6 * DAY,
+        retestPair: null,
+      },
+    ],
+    'web-frontend': [],
+  };
+
+  const demoExperiments: Record<RoleId, LocalExperimentStatus['experiments']> = {
+    'java-backend': [],
+    'web-frontend': [],
+  };
+
   const readOnlyErr = <T>(): Promise<{ ok: false; code: string; message: string }> =>
     Promise.resolve({
       ok: false,
@@ -372,7 +716,10 @@ export function createDemoShowcaseBridge(fallbackBridge: DesktopBridge): Desktop
     nextQuestion: readOnlyErr,
     submitAnswer: readOnlyErr,
     completeSession: readOnlyErr,
-    getAnswerPage: async () => ({ ok: true, data: DEMO_JAVA_ANSWERS }),
+    getAnswerPage: async (sessionId) => ({
+      ok: true,
+      data: sessionId === JAVA_BOSS_SESSION ? DEMO_JAVA_CH1_ANSWERS : DEMO_JAVA_ANSWERS,
+    }),
     getReport: async () => ({ ok: true, data: DEMO_JAVA_REPORT }),
     getJob: readOnlyErr,
     cancelJob: readOnlyErr,
@@ -402,7 +749,7 @@ export function createDemoShowcaseBridge(fallbackBridge: DesktopBridge): Desktop
             priority: 0.9,
             reason: 'weak_evidence',
             action: '围绕乐观锁与热点行竞态边界做未见题变式复测。',
-            learningStatus: 'in_progress',
+            learningStatus: 'verified_complete',
           },
           {
             skillId: 'project-design',
@@ -412,7 +759,7 @@ export function createDemoShowcaseBridge(fallbackBridge: DesktopBridge): Desktop
             priority: 0.72,
             reason: 'uncertain_evidence',
             action: '补充限流与兜底降级真实指标以提升独立置信度。',
-            learningStatus: 'not_started',
+            learningStatus: 'in_progress',
           },
         ],
         resources: [],
@@ -421,16 +768,7 @@ export function createDemoShowcaseBridge(fallbackBridge: DesktopBridge): Desktop
     }),
     listReflections: async ({ roleId }) => ({
       ok: true,
-      data: {
-        presentationVersion: 1,
-        roleId,
-        generatedAt: NOW,
-        sourceDigest: 'd'.repeat(64),
-        deploymentStatus: 'not_published',
-        calibration: { status: 'unavailable', mae: null, minimumPairs: 8, minimumStudents: 2, reason: '单机演示数据不包含跨学生配对校准样本。' },
-        page: { offset: 0, limit: 20, total: 0, nextOffset: null },
-        items: [],
-      },
+      data: buildDemoReflections(roleId),
     }),
     getLearningStatus: async (roleId) => ({
       ok: true,
@@ -444,73 +782,237 @@ export function createDemoShowcaseBridge(fallbackBridge: DesktopBridge): Desktop
           verifiedLearnings: roleId === 'java-backend' ? 1 : 0,
           completedRetests: roleId === 'java-backend' ? 1 : 0,
         },
-        assignments:
-          roleId === 'java-backend'
-            ? [
-                {
-                  assignmentId: 'demo-assign-1',
-                  roleId: 'java-backend',
-                  skillId: 'database-concurrency',
-                  version: 2,
-                  dataMode: 'synthetic',
-                  summary: {
-                    status: 'verified_complete',
-                    verifiedExerciseIds: ['drill-db-1'],
-                    requiredExercises: 1,
-                    verifiedCompleteAt: NOW - DAY,
-                  },
-                  predictionId: 'pred-demo-1',
-                  sourceSessionId: JAVA_REPORT_SESSION,
-                  sourceAnswerId: 'demo-ans-3',
-                  validUntil: NOW + 5 * DAY,
-                  retestPair: null,
-                },
-                {
-                  assignmentId: 'demo-assign-2',
-                  roleId: 'java-backend',
-                  skillId: 'project-design',
-                  version: 1,
-                  dataMode: 'synthetic',
-                  summary: {
-                    status: 'in_progress',
-                    verifiedExerciseIds: [],
-                    requiredExercises: 1,
-                    verifiedCompleteAt: null,
-                  },
-                  predictionId: 'pred-demo-2',
-                  sourceSessionId: JAVA_REPORT_SESSION,
-                  sourceAnswerId: 'demo-ans-2',
-                  validUntil: NOW + 6 * DAY,
-                  retestPair: null,
-                },
-              ]
-            : [],
+        assignments: demoAssignments[roleId],
       },
     }),
-    listLearningCandidates: async (): Promise<{ ok: true; data: LearningSourceCandidate[] }> => ({
+    listLearningCandidates: async (roleId): Promise<{ ok: true; data: LearningSourceCandidate[] }> => ({
       ok: true,
-      data: [
-        {
-          sessionId: JAVA_REPORT_SESSION,
-          answerId: 'demo-ans-2',
-          questionId: 'java-cache-02',
-          skillId: 'cache-distributed',
-          skillLabel: '缓存与分布式',
-          normalizedScore: 0.74,
-          observedAt: NOW - DAY,
-        },
-      ],
+      data:
+        roleId === 'java-backend'
+          ? [
+              {
+                sessionId: JAVA_REPORT_SESSION,
+                answerId: 'demo-ans-2',
+                questionId: 'java-cache-02',
+                skillId: 'cache-distributed',
+                skillLabel: '缓存与分布式',
+                normalizedScore: 0.74,
+                observedAt: NOW - DAY,
+              },
+              {
+                sessionId: JAVA_BOSS_SESSION,
+                answerId: 'demo-ch1-ans-2',
+                questionId: 'java-design-08',
+                skillId: 'project-design',
+                skillLabel: '项目设计',
+                normalizedScore: 0.72,
+                observedAt: NOW - 2 * DAY,
+              },
+            ]
+          : [],
     }),
     createLearningAssignment: readOnlyErr,
     recordLearningEvent: readOnlyErr,
-    planLearningRetest: readOnlyErr,
-    pairLearningRetest: readOnlyErr,
-    getExperimentStatus: async () => ({
+    planLearningRetest: async ({ assignmentId }) => ({
       ok: true,
-      data: { available: false, reason: 'EXPERIMENT_STORAGE_UNAVAILABLE', deploymentStatus: 'not_published', experiments: [] },
+      data: {
+        status: 'ready',
+        assignmentId,
+        predictionId: 'pred-demo-ready',
+        basedOn: {
+          sessionId: JAVA_REPORT_SESSION,
+          stateVersion: 4,
+          progressVersion: 1,
+          plannedAt: NOW,
+        },
+        targetSkillId: 'project-design',
+        targetDifficulty: 2,
+        candidateAvailable: true,
+      },
     }),
-    evaluateExperiment: readOnlyErr,
-    rollbackExperiment: readOnlyErr,
+    pairLearningRetest: async (input) => {
+      const list = demoAssignments['java-backend'];
+      const idx = list.findIndex((a) => a.assignmentId === input.assignmentId);
+      const target = idx >= 0 ? list[idx] : undefined;
+      if (!target) {
+        return { ok: false, code: 'NOT_FOUND', message: '未找到演示修炼任务' };
+      }
+      if (target.version !== input.expectedVersion) {
+        return { ok: false, code: 'VERSION_CONFLICT', message: '版本号已更新，请刷新后重试。' };
+      }
+      const unverified = target.summary.status !== 'verified_complete';
+      const paired: LocalLearningAssignmentView = {
+        ...target,
+        version: target.version + 1,
+        retestPair: {
+          kind: 'uncommitted-performance-pair',
+          userId: 'demo-showcase-readonly',
+          roleId: target.roleId,
+          assignmentId: target.assignmentId,
+          predictionId: target.predictionId,
+          skillId: target.skillId,
+          status: unverified ? 'ineligible' : 'eligible',
+          reasons: unverified ? ['learning_not_verified', 'reference_missing'] : [],
+          dataMode: 'synthetic',
+          predictorVersion: 'local-predictor-v1',
+          target: {
+            difficulty: 2,
+            rubric: {
+              id: 'rubric-design',
+              version: '1.0',
+              roleId: target.roleId,
+              scope: 'technical-content',
+              criteria: [{ id: 'c', maxScore: 4, weight: 1, required: true, description: '项目架构权衡' }],
+            },
+          },
+          sourceSessionId: target.sourceSessionId,
+          retestSessionId: input.retestSessionId,
+          retestAnswerId: input.retestAnswerId,
+          retestQuestionId: 'java-design-08',
+          predictedTargetScore: 0.7,
+          referenceScore: unverified ? null : 0.72,
+          referenceReviewId: unverified ? null : 'demo-ref-synth-2',
+          absoluteError: unverified ? null : 0.02,
+        },
+      };
+      list[idx] = paired;
+      return { ok: true, data: paired };
+    },
+    getExperimentStatus: async (roleId) => ({
+      ok: true,
+      data: {
+        available: true,
+        reason: null,
+        deploymentStatus: 'not_published',
+        experiments: demoExperiments[roleId],
+      },
+    }),
+    evaluateExperiment: async (input) => {
+      if (input.nextSessionId === input.sourceSessionId) {
+        return { ok: false, code: 'VALIDATION_ERROR', message: '下一场预览 sessionId 不能与源场次相同。' };
+      }
+      const refView = buildDemoReflections(input.roleId);
+      const source = refView.items.find((r) => r.sessionId === input.sourceSessionId);
+      const candidate = source?.candidate ?? null;
+      const list = demoExperiments[input.roleId];
+      const existingIdx = list.findIndex((e) => e.experimentId === input.experimentId);
+      const existing = existingIdx >= 0 ? list[existingIdx] : undefined;
+      const initialPolicyId = existing?.initialPolicyId ?? `local-v4-${input.roleId}`;
+
+      if (!candidate) {
+        return {
+          ok: true,
+          data: {
+            experimentId: input.experimentId,
+            roleId: input.roleId,
+            scope: 'offline-experiment',
+            productionPublished: false,
+            deploymentStatus: 'not_published',
+            status: 'skipped_no_candidate',
+            activePolicyId: existing?.activePolicyId ?? initialPolicyId,
+            registryVersion: existing?.registryVersion ?? 0,
+            outcome: 'skipped_no_candidate',
+            evaluation: null,
+            reasons: ['no_candidate'],
+          },
+        };
+      }
+
+      const nextRegVer = (existing?.registryVersion ?? 0) + 1;
+      const runRecord = {
+        jobId: `demo-job-${Date.now()}`,
+        operationId: input.operationId,
+        action: 'evaluate' as const,
+        sourceSessionId: input.sourceSessionId,
+        status: 'completed' as const,
+        outcome: 'activated' as const,
+        errorCode: null,
+        createdAt: Date.now(),
+        finishedAt: Date.now(),
+      };
+      const updated = {
+        experimentId: input.experimentId,
+        roleId: input.roleId,
+        version: (existing?.version ?? -1) + 1,
+        registryVersion: nextRegVer,
+        activePolicyId: candidate.id,
+        initialPolicyId,
+        deploymentStatus: 'not_published' as const,
+        runs: [...(existing?.runs ?? []), runRecord],
+      };
+      if (existingIdx >= 0) list[existingIdx] = updated;
+      else list.push(updated);
+
+      return {
+        ok: true,
+        data: {
+          experimentId: input.experimentId,
+          roleId: input.roleId,
+          scope: 'offline-experiment',
+          productionPublished: false,
+          deploymentStatus: 'not_published',
+          status: 'evaluated_activated_offline',
+          activePolicyId: candidate.id,
+          registryVersion: nextRegVer,
+          outcome: 'activated',
+          evaluation: {
+            baselineMatched: 2,
+            candidateMatched: 4,
+            total: 4,
+            delta: 0.5,
+            regressions: 0,
+          },
+          reasons: [],
+        },
+      };
+    },
+    rollbackExperiment: async (input) => {
+      const list = demoExperiments[input.roleId];
+      const idx = list.findIndex((e) => e.experimentId === input.experimentId);
+      const existing = idx >= 0 ? list[idx] : undefined;
+      if (!existing) return { ok: false, code: 'NOT_FOUND', message: '实验不存在。' };
+      const nextRegVer = existing.registryVersion + 1;
+      list[idx] = {
+        ...existing,
+        version: existing.version + 1,
+        registryVersion: nextRegVer,
+        activePolicyId: input.targetPolicyId,
+        runs: [
+          ...existing.runs,
+          {
+            jobId: `demo-rb-${Date.now()}`,
+            operationId: input.operationId,
+            action: 'rollback',
+            sourceSessionId: null,
+            status: 'completed',
+            outcome: 'rolled_back',
+            errorCode: null,
+            createdAt: Date.now(),
+            finishedAt: Date.now(),
+          },
+        ],
+      };
+      return {
+        ok: true,
+        data: {
+          experimentId: input.experimentId,
+          roleId: input.roleId,
+          scope: 'offline-experiment',
+          productionPublished: false,
+          deploymentStatus: 'not_published',
+          status: 'rolled_back',
+          activePolicyId: input.targetPolicyId,
+          registryVersion: nextRegVer,
+          outcome: 'rolled_back',
+          evaluation: null,
+          reasons: [input.reason],
+        },
+      };
+    },
+    runRsiSandbox: async (roleId) => ({
+      ok: true,
+      data: buildDemoSandboxResult(roleId),
+    }),
     authorizeLive: readOnlyErr,
     revokeLive: readOnlyErr,
     getLiveBudget: readOnlyErr,

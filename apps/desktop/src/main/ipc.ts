@@ -16,9 +16,12 @@ import {
 import { LocalEventSchema, LocalJobViewSchema } from '../../../../packages/contracts/src/local-runtime.ts';
 import { resolvePinnedCatalog } from '../../../agent/src/knowledge/catalog.ts';
 import { loadVerifiedContentPack } from '../../../agent/src/knowledge/verify-content-pack.ts';
+import { PolicyValidationSuiteSchema } from '../../../../packages/contracts/src/reflection.ts';
+import { createPolicyValidationSuite } from '../../../../evals/policy/validation-scenarios.ts';
 import { CredentialVault, VaultError } from './credential-vault.ts';
 import { ManagementClient, ManagementClientError } from './management-client.ts';
 import { RpgMetaError, RpgMetaStore } from './rpg-meta-store.ts';
+import { runLocalRsiSandbox } from './rsi-sandbox.ts';
 import type { SidecarManager } from './sidecar-manager.ts';
 import type {
   BridgeError,
@@ -274,8 +277,19 @@ export function createDesktopHandlers(deps: DesktopHandlerDeps): Omit<DesktopBri
     pairLearningRetest: (input) => wrap(() => deps.sidecar.withClient((c) => c.pairLearningRetest(input))),
 
     getExperimentStatus: (roleId) => wrap(() => deps.sidecar.withClient((c) => c.getExperimentStatus(roleId))),
-    evaluateExperiment: (input) => wrap(() => deps.sidecar.withClient((c) => c.evaluateExperiment(input))),
+    evaluateExperiment: (input) =>
+      wrap(() => {
+        const withSuite =
+          input.suite !== undefined
+            ? input
+            : {
+                ...input,
+                suite: PolicyValidationSuiteSchema.parse(createPolicyValidationSuite(input.roleId)),
+              };
+        return deps.sidecar.withClient((c) => c.evaluateExperiment(withSuite));
+      }),
     rollbackExperiment: (input) => wrap(() => deps.sidecar.withClient((c) => c.rollbackExperiment(input))),
+    runRsiSandbox: (roleId) => wrap(() => runLocalRsiSandbox(RoleIdSchema.parse(roleId))),
 
     authorizeLive: (input) =>
       wrap(

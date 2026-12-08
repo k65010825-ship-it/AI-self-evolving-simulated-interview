@@ -193,6 +193,7 @@ export function createBrowserPreviewBridge(): DesktopBridge {
     }),
     evaluateExperiment: err,
     rollbackExperiment: err,
+    runRsiSandbox: err,
     authorizeLive: err,
     revokeLive: err,
     getLiveBudget: err,
