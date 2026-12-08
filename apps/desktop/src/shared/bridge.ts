@@ -40,6 +40,23 @@ import type {
   FeedbackCreateInput,
   Login,
 } from '../../../../packages/contracts/src/management.ts';
+import type {
+  GrantCoinsInput,
+  RedeemCoinsInput,
+  RewardOrder,
+  RpgMeta,
+  RpgPrefsPatch,
+  SessionTag,
+} from './rpg.ts';
+
+export type {
+  GrantCoinsInput,
+  RedeemCoinsInput,
+  RewardOrder,
+  RpgMeta,
+  RpgPrefsPatch,
+  SessionTag,
+};
 
 export type LocalJobView = z.infer<typeof LocalJobViewSchema>;
 export type LocalSessionView = z.infer<typeof LocalSessionViewSchema>;
@@ -211,6 +228,80 @@ export interface ContentPackCheckOutput {
   verification: ContentPackVerificationResult | null;
 }
 
+export interface RsiSandboxCaseView {
+  id: string;
+  groupId: string;
+  expectedAction: string;
+  expectedSkill: string | null;
+  baselineAction: string;
+  baselineSkill: string | null;
+  candidateAction: string;
+  candidateSkill: string | null;
+  baselineMatched: boolean;
+  candidateMatched: boolean;
+}
+
+export interface RsiSandboxRunResult {
+  roleId: RoleId;
+  sourceCatalogMode: 'hand-authored-synthetic';
+  evidenceMode: 'synthetic';
+  scope: 'offline-experiment';
+  productionPublished: false;
+  deploymentStatus: 'not_published';
+  liveModelCalls: 0;
+  experimentId: string;
+  sourceSessionId: string;
+  metrics: {
+    skillCoverage: { numerator: number; denominator: number; value: number | null };
+    repeatRate: { numerator: number; denominator: number; value: number | null };
+    planAdherence: { numerator: number; denominator: number; value: number | null };
+    longestSkillRun: number;
+  };
+  findings: { code: string; count: number }[];
+  change: {
+    parameter: 'maxFollowupDepth';
+    from: number;
+    to: number;
+    reason: string;
+  } | null;
+  baselinePolicyId: string;
+  candidatePolicyId: string | null;
+  activeBefore: string;
+  activeAfter: string;
+  oldDepth: number;
+  previewDepth: number;
+  previewNextSessionId: string;
+  isolation: {
+    developmentGroupIds: string[];
+    validationGroupIds: string[];
+    overlapCount: number;
+  };
+  status: 'skipped_no_candidate' | 'evaluated_activated_offline' | 'evaluated_rejected' | 'replayed';
+  evaluation: {
+    suiteVersion: string;
+    baselineMatched: number;
+    candidateMatched: number;
+    total: number;
+    baselineRate: number;
+    candidateRate: number;
+    delta: number;
+    regressions: number;
+    reasons: string[];
+    cases: RsiSandboxCaseView[];
+  } | null;
+  explanation: {
+    trigger: string;
+    decision: string;
+    publication: string;
+  };
+  rollbackVerified: {
+    targetPolicyId: string;
+    restoredDepth: number;
+    registryVersionAfter: number;
+    status: 'rolled_back';
+  } | null;
+}
+
 export interface DesktopBridge {
   getVersion(): Promise<string>;
   getRuntimeStatus(): Promise<BridgeResult<DesktopRuntimeStatus>>;
@@ -249,6 +340,7 @@ export interface DesktopBridge {
   getExperimentStatus(roleId: RoleId): Promise<BridgeResult<LocalExperimentStatus>>;
   evaluateExperiment(input: z.input<typeof LocalExperimentEvaluateInputSchema>): Promise<BridgeResult<LocalExperimentActionResult>>;
   rollbackExperiment(input: z.input<typeof LocalExperimentRollbackInputSchema>): Promise<BridgeResult<LocalExperimentActionResult>>;
+  runRsiSandbox(roleId: RoleId): Promise<BridgeResult<RsiSandboxRunResult>>;
 
   authorizeLive(input: AuthorizeLiveInput): Promise<BridgeResult<LocalLiveGrant>>;
   revokeLive(input: { sessionId: string; expectedVersion: number }): Promise<BridgeResult<{ revoked: boolean; version: number }>>;
@@ -280,4 +372,10 @@ export interface DesktopBridge {
   getLatestContentRelease(roleId: RoleId): Promise<BridgeResult<ContentReleaseView>>;
   submitFeedback(input: FeedbackCreateInput): Promise<BridgeResult<{ id: string }>>;
   pickAndVerifyContentPack(roleId: RoleId): Promise<BridgeResult<ContentPackCheckOutput>>;
+
+  getRpgMeta(): Promise<BridgeResult<RpgMeta>>;
+  updateRpgPrefs(patch: RpgPrefsPatch): Promise<BridgeResult<RpgMeta>>;
+  tagSession(sessionId: string, tag: SessionTag): Promise<BridgeResult<RpgMeta>>;
+  grantCoins(input: GrantCoinsInput): Promise<BridgeResult<{ meta: RpgMeta; credited: number; replayed: boolean; dailyEarned: number; skippedReason?: string }>>;
+  redeemCoins(input: RedeemCoinsInput): Promise<BridgeResult<{ meta: RpgMeta; replayed: boolean; order: RewardOrder }>>;
 }

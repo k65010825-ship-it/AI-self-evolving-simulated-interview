@@ -91,6 +91,10 @@ export class SidecarManager {
     this.accountKey = sanitizeAccountKey(options.accountKey);
   }
 
+  getAccountKey(): string {
+    return this.accountKey;
+  }
+
   onEvent(listener: (event: LocalEvent) => void): () => void {
     this.eventListeners.add(listener);
     return () => {
