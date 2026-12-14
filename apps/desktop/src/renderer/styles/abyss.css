@@ -535,7 +535,7 @@ select:focus-visible {
 .screen-kicker {
   position: absolute;
   left: 6.5%;
-  top: 10.6%;
+  top: 12.8%;
   font: 800 12px monospace;
   letter-spacing: 4.5px;
   color: #9dfaf4;
@@ -547,13 +547,13 @@ select:focus-visible {
   position: absolute;
   z-index: 7;
   left: 6.2%;
-  top: 14.2%;
+  top: 17%;
   font-family: Impact, 'Arial Black', sans-serif;
   font-style: italic;
   font-weight: 1000;
   line-height: 0.91;
   letter-spacing: -0.04em;
-  font-size: clamp(46px, 5.8vw, 92px);
+  font-size: min(7.4vw, 11.5vh, 115px);
   max-width: 45vw;
   white-space: nowrap;
   color: #f7ffff;
@@ -570,6 +570,26 @@ select:focus-visible {
 .screen-title em {
   font-style: normal;
   display: block;
+  transform-origin: left center;
+  animation: titleLift 0.72s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+.screen-title em:nth-child(2) {
+  animation-delay: 0.13s;
+}
+
+@keyframes titleLift {
+  from {
+    opacity: 0;
+    transform: translateX(-34px) skewX(-7deg);
+  }
+}
+
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    transform: translate(170px, 110px) rotate(14deg) scale(1.17);
+  }
 }
 
 .hero {
@@ -581,6 +601,7 @@ select:focus-visible {
   height: 100%;
   opacity: 0.99;
   pointer-events: none;
+  animation: heroIn 1s var(--ease) 0.25s both;
 }
 
 .hero img {
@@ -605,7 +626,7 @@ select:focus-visible {
 .main-desc {
   position: absolute;
   z-index: 8;
-  top: 36.4%;
+  top: 42%;
   left: 6.7%;
   max-width: 460px;
   font-size: 14px;
@@ -632,34 +653,41 @@ select:focus-visible {
 }
 
 .rpg-home-hud {
+  position: absolute;
+  z-index: 8;
+  right: 4%;
+  bottom: 7%;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  padding: 6px 10px;
+  background: #03162cba;
 }
 
 .menu {
   position: absolute;
   z-index: 9;
   left: 6.7%;
-  top: 51.2%;
+  top: 54%;
   width: min(41%, 520px);
   display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0;
   transform: rotate(-4deg);
   filter: drop-shadow(0 3px 10px #001c42ad);
 }
 
 .menu-item {
+  grid-column: 1 / -1;
   position: relative;
   border: 0;
   text-align: left;
-  padding: 3px 16px 3px 22px;
+  padding: min(0.45vh, 4px) 18px min(0.45vh, 4px) 25px;
   color: #e8f8ff;
   background: transparent;
-  font: italic 1000 clamp(14px, 1.45vw, 21px) Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
+  font: italic 1000 min(1.96vw, 3.1vh, 31px) Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
   letter-spacing: 0.4px;
-  line-height: 1.18;
+  line-height: 1.13;
   transform: skewX(-10deg);
   text-shadow: 2px 3px #0954b3;
   transition:
@@ -709,14 +737,172 @@ select:focus-visible {
   color: #0f5eb1;
 }
 
+.menu-item.selected:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 37%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #156ca7;
+}
+
+.menu-extra {
+  margin: 1.5vh 6px 0 0;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid #69fff088;
+  background: #051b3cbf;
+  color: #d6feff;
+  transform: skewX(-10deg);
+  font-weight: 700;
+}
+
+.menu-extra small {
+  margin-right: 8px;
+  font: 700 10px monospace;
+}
+
+.menu-extra.selected,
+.menu-extra:hover {
+  color: #023c77;
+  background: #9df1ff;
+}
+
 .menu-note {
   position: absolute;
   left: 6.7%;
-  bottom: 4.5%;
-  font-size: 11px;
+  bottom: 5%;
+  font-size: 10px;
   letter-spacing: 2.2px;
   color: #9de2f8;
   z-index: 10;
+}
+
+.panel.role-picker {
+  padding: 12vh 7vw 8vh;
+  background: linear-gradient(125deg, #06152e34, transparent 55%);
+}
+
+.mission-heading span,
+.choice small {
+  font: 800 12px monospace;
+  letter-spacing: 3px;
+  color: #71f3fb;
+}
+
+.mission-heading h1 {
+  margin: 1.5vh 0 2vh;
+  font: italic 1000 min(7vw, 11vh, 107px) / 1 Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
+  transform-origin: left;
+  transform: skewX(-8deg) rotate(-3deg);
+  text-shadow: 5px 8px #034fae;
+}
+
+.mission-heading p {
+  color: #c5e9fb;
+}
+
+.choice-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3vw;
+  margin-top: 8vh;
+}
+
+.choice {
+  position: relative;
+  text-align: left;
+  color: white;
+  border: 0;
+  border-left: 3px solid #80f7f0;
+  padding: 32px 35px;
+  min-height: 210px;
+  background: linear-gradient(107deg, #092d67dc, #081f45b0 70%, transparent);
+  transform: skewX(-8deg);
+  transition: transform 0.16s var(--ease), color 0.16s;
+}
+
+.choice > * {
+  display: block;
+  transform: skewX(8deg);
+}
+
+.choice strong {
+  margin: 12px 0;
+  font-size: clamp(24px, 2.7vw, 42px);
+  line-height: 1.33;
+}
+
+.choice em {
+  font: 500 12px 'Microsoft YaHei', sans-serif;
+  color: #b9edff;
+}
+
+.choice b {
+  position: absolute;
+  right: 30px;
+  bottom: 24px;
+  font-size: 28px;
+}
+
+.choice:is(:hover, :focus-visible) {
+  background: linear-gradient(115deg, #effcff, #a5eff9);
+  color: #0a4b9c;
+  transform: skewX(-8deg) translateY(-10px) scale(1.015);
+}
+
+.choice:is(:hover, :focus-visible) :is(small, em) {
+  color: #00629e;
+}
+
+@media (max-width: 760px) {
+  .choice-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-top: 4vh;
+  }
+
+  .choice {
+    min-height: 115px;
+    padding: 14px 20px;
+  }
+
+  .choice small {
+    letter-spacing: 1px;
+  }
+
+  .hero {
+    width: 116%;
+    right: -34%;
+    opacity: 0.77;
+  }
+
+  .screen-title {
+    font-size: min(12vw, 10vh);
+  }
+
+  .menu {
+    width: 85%;
+  }
+
+  .menu-item {
+    font-size: min(4vw, 3vh);
+  }
+
+  .menu-note,
+  .nav-help {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-title em,
+  .hero,
+  .code-stream-deco .pyline {
+    animation: none;
+  }
 }
 
 /* Sub-page Horizontal Compact Header & Spacious Workspace */
@@ -1826,7 +2012,9 @@ select:focus-visible {
 }
 
 .terminal-portrait {
-  height: 148px;
+  height: 35%;
+  min-height: 158px;
+  max-height: 235px;
   position: relative;
   overflow: hidden;
   border-bottom: 2px solid #59f5ea;
@@ -1836,7 +2024,8 @@ select:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 34%;
+  object-position: 50% 37%;
+  filter: contrast(1.07) saturate(1.15);
   opacity: 0.92;
 }
 

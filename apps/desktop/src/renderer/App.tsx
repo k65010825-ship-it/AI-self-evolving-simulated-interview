@@ -279,7 +279,7 @@ export function App() {
           <b className="kw">class</b> <b className="fn">InterviewAgent</b>: <b className="kw">pass</b>
         </span>
         <span className="pyline">
-          <b className="fn">print</b>(<b className="str">&quot;ABYSS INTERVIEW / PROFILE V4 READY&quot;</b>)
+          <b className="fn">print</b>(<b className="str">&quot;ABYSS INTERVIEW / SYSTEM READY&quot;</b>)
         </span>
       </div>
       <div className="glitch-noise" aria-hidden="true" />
@@ -384,7 +384,7 @@ export function App() {
 
       <HomePanel
         active={view === 'home'}
-        runtimeStatus={runtimeStatus}
+        menuEnabled={!drawer && !sysMenuOpen && !wiping}
         rpgMeta={rpgMeta}
         equippedTitleName={equippedTitleName}
         level={displayLevel}

@@ -71,6 +71,7 @@ export function RolesPanel({
   onSessionReady: (sessionId: string) => void;
 }) {
   const [roles, setRoles] = useState<RoleList | null>(null);
+  const [choosingRole, setChoosingRole] = useState(true);
   const [sessions, setSessions] = useState<LocalSessionView[]>([]);
   const [credentials, setCredentials] = useState<CredentialMeta[]>([]);
   const [selectedRole, setSelectedRole] = useState<RoleId>('java-backend');
@@ -89,11 +90,17 @@ export function RolesPanel({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setChoosingRole(true);
+      return;
+    }
+    let cancelled = false;
+    setRoles(null);
     void Promise.all([bridge.listRoles(), bridge.listSessions({ limit: 20 }), bridge.listCredentials()]).then(
       ([rRes, sRes, cRes]) => {
-        if (rRes.ok) setRoles(rRes.data);
-        else onToast(`${rRes.code}: ${rRes.message}`);
+        if (cancelled) return;
+        setRoles(rRes.ok ? rRes.data : []);
+        if (!rRes.ok) onToast(`${rRes.code}: ${rRes.message}`);
         if (sRes.ok) setSessions(sRes.data);
         if (cRes.ok) {
           setCredentials(cRes.data);
@@ -103,7 +110,12 @@ export function RolesPanel({
           }
         }
       },
-    );
+    ).catch(() => {
+      if (!cancelled) setRoles([]);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [active, bridge, onToast]);
 
   const activeSessionForRole = sessions.find(
@@ -263,6 +275,43 @@ export function RolesPanel({
     });
   };
 
+  if (choosingRole || !roles?.length) {
+    return (
+      <section className={`panel role-picker${active ? ' active' : ''}`} id="roles">
+        <div className="mission-heading">
+          <span>MISSION SELECT / CAREER PATH</span>
+          <h1>选择岗位</h1>
+          <p>以挑战的方式开始一场模拟面试。不同岗位拥有不同的知识方向。</p>
+        </div>
+        <div className="choice-layout">
+          {!roles?.length && (
+            <p role="status">{roles ? '暂无可用岗位，请检查本地 Agent 后返回主菜单重试。' : '正在读取岗位…'}</p>
+          )}
+          {roles?.map((role) => {
+            const isJava = role.id === 'java-backend';
+            return (
+              <button
+                type="button"
+                key={role.id}
+                className="choice"
+                onClick={() => {
+                  sfx.confirm();
+                  setSelectedRole(role.id);
+                  setChoosingRole(false);
+                }}
+              >
+                <small>{isJava ? '01 / CLASS · SERVER ENGINEER' : '02 / CLASS · FRONTEND ENGINEER'}</small>
+                <strong>{role.label}工程师</strong>
+                <em>{isJava ? 'Java · 数据库 · 系统设计 · 并发' : 'JavaScript · React · 浏览器 · 性能'}</em>
+                <b aria-hidden="true">↗</b>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className={`panel${active ? ' active' : ''}`} id="roles">
       <div className="page-head">
@@ -278,7 +327,7 @@ export function RolesPanel({
         </div>
         <div className="page-head-right">
           <div className="seg-rail" role="tablist" aria-label="切换目标岗位">
-            {(roles ?? []).map((r) => (
+            {roles.map((r) => (
               <button
                 key={r.id}
                 type="button"

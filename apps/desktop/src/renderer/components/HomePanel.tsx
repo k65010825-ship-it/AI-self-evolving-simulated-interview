@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { DesktopRuntimeStatus, RpgMeta } from '../../shared/bridge.ts';
+import type { RpgMeta } from '../../shared/bridge.ts';
 import { COVER_CYAN_IMG } from '../lib/assets.ts';
 import { sfx } from '../lib/sfx.ts';
 
@@ -16,21 +16,25 @@ export type ViewId =
   | 'arena'
   | 'trophy';
 
-const MENU_ITEMS: { target: ViewId; code: string; label: string }[] = [
+const PRIMARY_ITEMS = [
   { target: 'roles', code: '01', label: '开始面试 / NEW GAME' },
   { target: 'report', code: '02', label: '面试战报 / REPORT' },
   { target: 'history', code: '03', label: '历史档案 / ARCHIVE' },
   { target: 'growth', code: '04', label: '成长档案 / STATUS' },
   { target: 'tasks', code: '05', label: '修炼任务 / TRAINING' },
   { target: 'lab', code: '06', label: '进化实验室 / LAB' },
-  { target: 'codex', code: '07', label: '错题图鉴 / CODEX' },
-  { target: 'arena', code: '08', label: '竞技场 / ARENA' },
-  { target: 'trophy', code: '09', label: '成就殿堂 / TROPHY' },
-];
+] as const;
+
+const MENU_ITEMS = [
+  ...PRIMARY_ITEMS,
+  { target: 'codex', code: '07', label: '错题图鉴' },
+  { target: 'arena', code: '08', label: '竞技场' },
+  { target: 'trophy', code: '09', label: '成就殿堂' },
+] as const;
 
 export function HomePanel({
   active,
-  runtimeStatus,
+  menuEnabled,
   rpgMeta,
   equippedTitleName,
   level,
@@ -38,7 +42,7 @@ export function HomePanel({
   onNavigate,
 }: {
   active: boolean;
-  runtimeStatus: DesktopRuntimeStatus | null;
+  menuEnabled: boolean;
   rpgMeta: RpgMeta;
   equippedTitleName: string;
   level: number;
@@ -48,10 +52,10 @@ export function HomePanel({
   const [selected, setSelected] = useState(0);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || !menuEnabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      const tag = (document.activeElement as HTMLElement | null)?.tagName ?? '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && !focused.closest('#mainMenu')) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
         sfx.tick();
@@ -71,7 +75,7 @@ export function HomePanel({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [active, selected, onNavigate]);
+  }, [active, menuEnabled, selected, onNavigate]);
 
   return (
     <section className={`panel${active ? ' active' : ''}`} id="home">
@@ -85,21 +89,21 @@ export function HomePanel({
       </div>
       <div className="main-desc">
         <strong>每一次挑战，都是一次进化。</strong>
-        <p>8 轮双岗追问 · 每题 2 次免费提示 · 本机 SQLite v{runtimeStatus?.profileSchemaVersion ?? 4} 离线存档</p>
-        <div className="rpg-home-hud">
-          <span className="rpg-pill">
-            {equippedTitleName} · Lv.{String(level).padStart(2, '0')}
-          </span>
-          <span className="rpg-pill gold">COINS {rpgMeta.coinsBalance}</span>
-          {streakDays > 0 && <span className="rpg-pill">连胜 {streakDays} 天</span>}
-        </div>
+        <p>模拟真实技术面试，让每份回答都成为值得回顾的成长记录。</p>
+      </div>
+      <div className="rpg-home-hud">
+        <span className="rpg-pill">
+          {equippedTitleName} · Lv.{String(level).padStart(2, '0')}
+        </span>
+        <span className="rpg-pill gold">COINS {rpgMeta.coinsBalance}</span>
+        {streakDays > 0 && <span className="rpg-pill">连胜 {streakDays} 天</span>}
       </div>
       <div className="menu" id="mainMenu">
         {MENU_ITEMS.map((item, idx) => (
           <button
             key={item.target}
             type="button"
-            className={`menu-item${selected === idx ? ' selected' : ''}`}
+            className={`${idx < PRIMARY_ITEMS.length ? 'menu-item' : 'menu-extra'}${selected === idx ? ' selected' : ''}`}
             onMouseEnter={() => {
               if (selected !== idx) sfx.tick();
               setSelected(idx);
@@ -115,7 +119,7 @@ export function HomePanel({
           </button>
         ))}
       </div>
-      <div className="menu-note">SELECT YOUR DESTINY</div>
+      <div className="menu-note">SELECT YOUR DESTINY　/　把准备变成一次真正的挑战</div>
     </section>
   );
 }
