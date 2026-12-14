@@ -64,6 +64,16 @@
       "version": "0.1.0",
       "dependencies": {
         "@interview/contracts": "workspace:*",
+        "@interview/local-agent-client": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+    },
+    "apps/web": {
+      "name": "@interview/admin-web",
+      "version": "0.1.0",
+      "dependencies": {
+        "@interview/contracts": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -249,6 +259,8 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
     "@google/genai": ["@google/genai@2.21.0", "http://registry.npmmirror.com/@google/genai/-/genai-2.21.0.tgz", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.5.4", "ws": "^8.18.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"], "hasInstallScript": true }, "sha512-+PDtco2/Z0ONdzCGekCoCT+O1VJS9xJQNN4XzQpXG/t3El/SWWMkCWlFRO1KmivOHPa4Q0VjUYu1HBKCZ/v33Q=="],
+
+    "@interview/admin-web": ["@interview/admin-web@workspace:apps/web"],
 
     "@interview/agent": ["@interview/agent@workspace:apps/agent"],
 
