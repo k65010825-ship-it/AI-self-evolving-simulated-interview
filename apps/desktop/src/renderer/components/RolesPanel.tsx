@@ -586,7 +586,7 @@ export function RolesPanel({
                     <input id="liveModel" className="underline-input" value={modelId} onChange={(e) => setModelId(e.target.value)} />
                   </div>
                   <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label htmlFor="liveCred">本地凭证引用（Windows DPAPI）</label>
+                    <label htmlFor="liveCred">本地凭证引用（系统加密）</label>
                     <select id="liveCred" className="underline-select" value={credentialRef} onChange={(e) => setCredentialRef(e.target.value)}>
                       <option value="">-- 请选择 LLM 凭证 --</option>
                       {credentials

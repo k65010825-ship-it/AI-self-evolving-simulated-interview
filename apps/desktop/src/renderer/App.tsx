@@ -359,7 +359,7 @@ export function App() {
                   setDrawer('vault');
                 }}
               >
-                <span>模型凭证 (DPAPI)</span>
+                <span>模型凭证</span>
               </button>
               <button
                 type="button"

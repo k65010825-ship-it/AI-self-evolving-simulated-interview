@@ -103,6 +103,7 @@
     "web:build": "vite build --config apps/web/vite.config.ts",
     "desktop:build": "bun run scripts/build-desktop.ts",
     "delivery:package": "bun --no-env-file scripts/package-delivery.ts",
+    "delivery:mac": "bun --no-env-file scripts/package-mac.ts",
     "desktop:start": "electron apps/desktop/dist/main.mjs",
     "desktop:runtime": "node node_modules/electron/install.js"
   },

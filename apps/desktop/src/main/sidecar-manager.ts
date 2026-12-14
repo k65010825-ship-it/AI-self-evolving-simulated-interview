@@ -59,7 +59,7 @@ function resolveSidecarPaths(options: SidecarManagerOptions): {
   ].filter((value): value is string => value !== null);
 
   for (const dir of candidates) {
-    const exe = join(dir, 'bun.exe');
+    const exe = join(dir, process.platform === 'darwin' ? 'bun' : 'bun.exe');
     const entry = join(dir, 'runtime.js');
     const assetsRoot = join(dir, 'assets');
     if (existsSync(exe) && existsSync(entry) && existsSync(join(assetsRoot, 'manifest.json'))) {
