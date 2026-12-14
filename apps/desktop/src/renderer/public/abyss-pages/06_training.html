@@ -1,0 +1,1678 @@
+﻿<!doctype html>
+<!--
+ABYSS 06 / CELESTIAL VIOLET CHARACTER VIDEO BACKGROUND · RESPONSIVE LAYOUT
+Uses the user's uploaded video as a crisp full-screen moving background.
+No frame crops or still artwork from the video are used as posters.
+All star rails, gyro rings, map links, and hex vault UI are custom HTML/SVG/CSS.
+Function contract preserved from the previous 06 page:
+- localStorage MAIN: abyss-p3-inspired-demo-v1
+- localStorage ARENA: abyss-arena-design-v1
+- 4 core tasks, 4 redeemable extra tasks
+- renderAbyssTasks(payload) remains available
+- dispatches abyss:tasks-navigate and abyss:tasks-completed
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#020b16">
+<title>ABYSS · 修炼任务｜Agent 面试专项训练</title>
+<style>
+:root{
+  --bg:#02070d;--navy:#061527;--cyan:#2bf8f4;--aqua:#8ffaff;--blue:#1a8fcd;
+  --lime:#c0fa67;--ink:#e1ffff;--muted:#89b5c6;--edge:#1c758c;--pink:#88faff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#02070d;color:var(--ink);font-family:"Microsoft YaHei","Noto Sans SC",Arial,sans-serif}
+button,textarea{font:inherit}
+button{cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid #b7faff;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.45}
+#app{height:100svh;min-height:570px;position:relative;overflow:hidden;isolation:isolate;background:#02070d}
+#bgVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-6;filter:saturate(1.12) contrast(1.05) brightness(.8)}
+#app:before{content:"";position:absolute;inset:0;z-index:-5;background:
+linear-gradient(180deg,rgba(2,10,18,.18),rgba(2,8,16,.36) 12%,rgba(1,8,18,.55) 65%,rgba(2,7,13,.82) 100%),
+radial-gradient(circle at 70% 35%, rgba(34,190,255,.18), transparent 26%),
+radial-gradient(circle at 30% 65%, rgba(21,244,237,.10), transparent 28%),
+radial-gradient(circle at center, rgba(10,45,70,.18), transparent 55%)
+}
+#app:after{content:"";position:absolute;inset:0;z-index:90;pointer-events:none;opacity:.12;background-image:linear-gradient(transparent 50%,#a2faff24 50%);background-size:100% 4px}
+#stars{position:absolute;inset:0;z-index:1;pointer-events:none}
+.hud-grid,.hud-grid:before,.hud-grid:after{content:"";position:absolute;inset:0;pointer-events:none}
+.hud-grid{z-index:2;opacity:.16;background:
+linear-gradient(90deg, rgba(104,219,255,.16) 1px, transparent 1px),
+linear-gradient(rgba(104,219,255,.12) 1px, transparent 1px);
+background-size: 120px 120px, 120px 120px;
+mask-image:linear-gradient(180deg,#000 18%,rgba(0,0,0,.82) 70%,transparent 100%)
+}
+.hud-grid:before{inset:6% 4% auto 4%;height:1px;background:linear-gradient(90deg,transparent,#3beeff,transparent);opacity:.5}
+.hud-grid:after{inset:auto 4% 10% 4%;height:1px;background:linear-gradient(90deg,transparent,#3beeff,transparent);opacity:.35}
+.topbar{position:absolute;top:0;left:0;right:0;height:66px;z-index:35;display:flex;align-items:center;gap:16px;padding:0 clamp(17px,3vw,44px);background:linear-gradient(#020d1af4,#041526b3);border-bottom:1px solid #1c96ad98;backdrop-filter:blur(9px)}
+.logo{font:900 23px Impact,"Arial Black",sans-serif;letter-spacing:.1em}.logo em{font-style:normal;color:#4bf9ef}
+.logo small{display:block;color:#8bd4de;font:8px monospace;letter-spacing:.18em;margin-top:3px}
+.top-center{flex:1;text-align:center;font:10px monospace;letter-spacing:.2em;color:#6ba6b6}
+.topstatus{display:flex;gap:11px;align-items:center}.status{font:9px monospace;letter-spacing:.13em;color:#7ef2e9;padding:8px 10px;border:1px solid #247d8d;background:#0733457a}
+.topbar button{background:transparent;border:1px solid #24677a;color:#b8f6f5;font:10px monospace;padding:9px 13px}
+.topbar button:hover{background:#0c4150}
+.leftside{position:absolute;top:66px;left:0;bottom:53px;width:72px;z-index:40;background:#030f1cce;border-right:1px solid #205b66;display:flex;align-items:center;flex-direction:column;gap:10px;padding:22px 5px}
+.leftside button{border:1px solid transparent;background:none;color:#729baa;width:57px;height:60px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;transition:.2s}
+.leftside button b{font-size:25px;font-weight:500}.leftside button small{font:8px "Microsoft YaHei"}
+.leftside button.active{background:#053c4c;color:#b2fffe;border-color:#2df7ed;box-shadow:inset 0 0 13px #1ef4de28}
+.leftside button:hover{color:#e4ffff;border-color:#3daabb}
+.leftside .vertical{writing-mode:vertical-rl;color:#528c9b;font:9px monospace;letter-spacing:.22em;margin-top:auto;margin-bottom:15px}
+.scene{position:absolute;inset:66px 0 53px 72px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s;overflow:hidden}
+.scene.active{opacity:1;visibility:visible;pointer-events:auto}
+.scene-overlay{position:absolute;inset:0;z-index:0}
+.scene-home .scene-overlay{background:
+linear-gradient(90deg, rgba(2,9,17,.82) 0%, rgba(3,18,31,.74) 32%, rgba(2,15,27,.25) 60%, rgba(2,10,18,.62) 100%),
+radial-gradient(circle at 74% 33%, rgba(74,227,255,.16), transparent 20%)}
+.scene-map .scene-overlay{background:
+linear-gradient(90deg, rgba(2,8,14,.88) 0%, rgba(2,12,22,.55) 45%, rgba(2,11,19,.38) 66%, rgba(2,8,14,.80) 100%),
+radial-gradient(circle at 54% 45%, rgba(56,211,255,.12), transparent 18%)}
+.scene-vault .scene-overlay{background:
+linear-gradient(90deg, rgba(2,8,14,.84) 0%, rgba(3,16,26,.58) 45%, rgba(2,11,20,.28) 65%, rgba(2,8,14,.82) 100%),
+radial-gradient(circle at 68% 55%, rgba(63,231,244,.13), transparent 22%)}
+.scene:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:
+repeating-linear-gradient(90deg,transparent 0 78px,#3ad3e70a 79px,transparent 80px),
+linear-gradient(0deg,#03111b88,transparent 22%)}
+/* custom star rails / orbit elements */
+.orbit-lines{position:absolute;inset:0;z-index:3;pointer-events:none}
+.orbit-lines svg{width:100%;height:100%}
+.orbit-lines path,.orbit-lines circle,.orbit-lines ellipse,.orbit-lines line,.orbit-lines polyline{
+  fill:none;stroke:#53eff7;stroke-width:1.3;stroke-opacity:.34;vector-effect:non-scaling-stroke
+}
+.orbit-lines .strong{stroke-width:2.2;stroke-opacity:.68}
+.orbit-lines .soft{stroke-opacity:.18}
+.homecontent{position:absolute;z-index:8;left:5.5%;top:17%;width:44%;max-width:610px}
+.eyebrow{font:900 10px monospace;color:#4ff4eb;letter-spacing:.24em;display:flex;align-items:center;gap:9px}
+.eyebrow:before{content:"";width:26px;height:2px;background:#43e8df}
+.homecontent h1{font:900 clamp(48px,6.8vw,104px)/.95 Impact,"Arial Black",sans-serif;letter-spacing:-.04em;margin:19px 0 11px;text-shadow:0 5px 12px #000d}
+.homecontent h1 span{display:block;color:#5cf6f2}
+.homecontent h2{font-size:clamp(18px,2.1vw,27px);font-weight:700;color:#d8ffff;letter-spacing:.08em}
+.homecontent p{font-size:12px;line-height:1.9;color:#9dd1dc;max-width:480px}
+.primary{background:#56f4ed;color:#05202a;border:0;clip-path:polygon(0 0,93% 0,100% 50%,93% 100%,0 100%,3% 50%);padding:13px 27px;font-weight:900;font-size:12px;box-shadow:5px 6px 0 #074d60}
+.primary:hover{background:#affff8}
+.hero-metrics{display:flex;gap:20px;margin-top:27px;flex-wrap:wrap}
+.hero-metrics div{border-top:2px solid #3bdee2;padding-top:9px;min-width:82px}
+.hero-metrics b{display:block;font:900 30px Impact,sans-serif}.hero-metrics small{font:9px monospace;color:#94bfc8}
+.gyro-wrap{position:absolute;z-index:5;right:8%;top:11%;height:75%;aspect-ratio:1;max-width:48vw;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 0 22px #15cbf444)}
+.gyro{width:82%;aspect-ratio:1;border-radius:50%;position:relative;border:1px solid #70faff6a;box-shadow:0 0 0 20px #23c7e710,0 0 0 44px #2ce7ff0b;animation:spin 38s linear infinite}
+.gyro:before{content:"";position:absolute;inset:13%;border-radius:50%;border:9px dashed #37e9f3ad;box-shadow:inset 0 0 35px #1fd8ef47;animation:spin 24s linear infinite reverse}
+.gyro:after{content:"";position:absolute;inset:32%;border:2px solid #70faff;border-radius:50%;background:radial-gradient(circle,#0db6cf78,#020c1d);box-shadow:0 0 40px #0beaff90,inset 0 0 35px #2a9aba8c}
+.gyro-line{position:absolute;inset:1%;border:2px dotted #9fefff7a;border-radius:50%;transform:rotateX(72deg) rotate(27deg);animation:spin 22s linear infinite}
+.gyro-cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;font:900 32px monospace;color:#b8ffff;text-shadow:0 0 16px cyan}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gyro-label{position:absolute;bottom:0;left:15%;font:10px monospace;letter-spacing:.17em;color:#83eeed}
+/* map */
+.map-head{position:absolute;z-index:7;top:6%;left:5%;pointer-events:none}
+.map-head small,.vaulthead small{font:10px monospace;letter-spacing:.22em;color:#73e4ea}
+.map-head h2,.vaulthead h2{font:900 clamp(34px,4vw,62px)/1 Impact,Arial,sans-serif;letter-spacing:.04em;margin:11px 0;color:#ecffff}
+.orbital-map{position:absolute;z-index:6;inset:20% 26% 12% 4%;display:grid;place-items:center}
+.orbital-map svg{position:absolute;width:100%;height:100%;overflow:visible}
+.map-node{position:absolute;width:100px;height:78px;z-index:8;border:0;background:transparent;color:#96d8e3;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:6px;transform:translate(-50%,-50%)}
+.map-node:before{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;border:1px solid #2ff9f270;transform:translate(-50%,-50%) rotate(30deg);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:#042a3bad;box-shadow:0 0 20px #00eeff2b}
+.map-node.active:before{border:2px solid #9bfffd;background:#0d5266d0;box-shadow:0 0 29px #09f3ff8c}
+.map-node .glyph{z-index:2;font:900 24px monospace;text-shadow:0 0 10px #16e6f1}
+.map-node small{z-index:2;font:9px monospace;color:#e2ffff;white-space:nowrap;text-shadow:0 1px 7px #000}
+.map-node.done:after{content:"✓";position:absolute;color:#b7ffb7;font-size:13px;right:13px;top:4px}
+.map-side{position:absolute;z-index:9;right:3%;top:24%;width:25%;min-width:238px;background:linear-gradient(110deg,#011522e8,#052a3fe0);border-left:2px solid #39ecf1;padding:20px 18px;box-shadow:0 0 25px #020c1d98}
+.map-side .code{font:9px monospace;color:#59f0f3;letter-spacing:.15em}
+.map-side h3{font-size:clamp(19px,2.3vw,31px);margin:14px 0;color:#efffff}
+.map-side p{font-size:12px;line-height:1.8;color:#9dcbd5}
+.map-side .map-info{font:10px monospace;color:#80d5e1;border-top:1px solid #1a7287;padding:13px 0;margin-top:8px}
+.map-side .primary{padding:11px 16px}
+.map-legend{position:absolute;bottom:3%;left:5%;z-index:6;color:#7ad8e1;font:9px monospace;letter-spacing:.13em}
+/* vault */
+.vaulthead{position:absolute;z-index:6;left:5%;top:5%}
+.vault-layout{position:absolute;z-index:6;inset:24% 3% 7% 3%;display:grid;grid-template-columns:minmax(0,1fr) 32%;gap:18px}
+.hex-list{min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:center}
+.hex{border:1px solid #3e9ab5;background:linear-gradient(#041320cc,#052b42b3);min-height:205px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#d4faff;position:relative;overflow:hidden;transition:transform .2s,background .2s}
+.hex:before{content:"";position:absolute;width:100px;height:100px;border:4px solid #8beaff88;transform:rotate(30deg);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);box-shadow:0 0 30px #37d9ed70;background:radial-gradient(circle,#1fbfdd8a,#06182c 70%);opacity:.8}
+.hex.done:before{border-color:#c1fa82}
+.hex.active{transform:translateY(-12px);border-color:#6ffff8;background:#0a4053d7;box-shadow:0 10px 23px #0af4e43b}
+.hex .glyph{z-index:2;font:900 45px monospace;color:#e4ffff;text-shadow:0 0 19px #28e9ef}
+.hex strong{z-index:2;max-width:95%;font-size:12px;text-align:center;margin-top:50px}
+.hex small{z-index:2;font:9px monospace;color:#90bcca}
+.vault-panel{align-self:center;max-height:100%;overflow:auto;background:#031321ee;border:1px solid #369bb2;padding:22px;box-shadow:0 0 35px #051b2aad}
+.vault-panel small{color:#4bf3f3;font:10px monospace;letter-spacing:.16em}
+.vault-panel h3{font-size:clamp(20px,2.4vw,34px);margin:15px 0 9px}
+.vault-panel p{font-size:12px;color:#a3cbda;line-height:1.8}
+.vault-panel .line{height:1px;background:#25758c;margin:17px 0}.vault-panel .primary{width:100%}
+.vault-panel .stats{font:10px/2 monospace;color:#8cbbca}
+.footer{position:absolute;bottom:0;left:0;right:0;height:53px;z-index:40;background:#030f1ef0;border-top:1px solid #1d8095;display:flex;align-items:center;gap:12px;padding:0 23px 0 91px}
+.footer button{border:0;background:none;color:#87bcca;font:900 10px monospace;padding:11px 15px}
+.footer button.active{color:#9efff8;border-bottom:2px solid #48f8f2}
+.footer button:hover{color:white}
+.footer .grow{flex:1}.footer .hint{font:9px monospace;color:#679aa9;letter-spacing:.12em}
+.overlay{position:absolute;inset:0;z-index:85;background:#000b15cc;backdrop-filter:blur(11px);display:grid;place-items:center;padding:18px;opacity:0;visibility:hidden;transition:.2s}
+.overlay.open{opacity:1;visibility:visible}
+.modal{width:min(720px,100%);max-height:88vh;overflow:auto;background:linear-gradient(135deg,#051a2a,#020e1a);border:1px solid #48cadd;color:#e8ffff;box-shadow:0 24px 75px #000d;padding:27px 30px}
+.modal-header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #28677c;padding-bottom:10px}
+.modal-tag{font:9px monospace;color:#63ebf2;letter-spacing:.18em}
+.modal-header button{border:0;background:#0c4860;color:#ecffff;font-size:23px;width:35px;height:35px}
+.modal h2{font-size:clamp(24px,3vw,36px);margin:20px 0 9px}
+.modal p{font-size:12px;color:#a7d0da;line-height:1.85}
+.modal .status{display:inline-block;margin:10px 0}
+.modal textarea{width:100%;min-height:135px;resize:vertical;background:#04101d;color:#ebffff;border:1px solid #468fa4;padding:12px;line-height:1.7;font-size:12px}
+.modal label{display:block;font-size:12px;color:#8ff3f5;margin:15px 0 9px}
+.modal .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:19px}
+.modal .actions button{background:#52e8e6;color:#02202d;border:0;font-weight:900;font-size:11px;padding:11px 16px}
+.modal .actions button.secondary{background:#173d55;color:#e7ffff;border:1px solid #478599}
+.modal-note{font-size:10px;color:#739eaf;border-top:1px solid #29697a;margin-top:15px;padding-top:12px}
+.toast{position:absolute;z-index:100;bottom:67px;left:50%;transform:translate(-50%,12px);opacity:0;transition:.2s;background:#0b5064;color:#fff;border:1px solid #60e7e9;padding:11px 17px;font-size:12px;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1100px){.homecontent{width:54%}.gyro-wrap{right:0;opacity:.7}.map-side{min-width:215px}.vault-layout{grid-template-columns:minmax(0,1fr) 29%}.hex-list{gap:7px}.hex{min-height:170px}}
+@media(max-width:720px){
+ #app{min-height:540px}.topbar{height:54px;padding:0 10px}.logo{font-size:17px}.logo small{font-size:7px}.top-center{display:none}.topstatus{gap:6px}.status{font-size:8px;padding:6px}.topbar button{font-size:9px;padding:7px}
+ .leftside{top:54px;bottom:50px;width:54px;padding:13px 3px;gap:5px}.leftside button{width:45px;height:52px}.leftside button b{font-size:20px}.leftside button small{font-size:7px}.leftside .vertical{font-size:7px}
+ .scene{inset:54px 0 50px 54px}
+ .homecontent{left:7%;top:12%;width:86%}.homecontent h1{font-size:clamp(45px,12vw,75px)}.homecontent h2{font-size:16px}
+ .homecontent p{font-size:10px;line-height:1.7;max-width:79%}.gyro-wrap{height:39%;max-width:none;right:-26%;top:42%;opacity:.55}
+ .hero-metrics{gap:10px;margin-top:15px}.hero-metrics b{font-size:23px}.hero-metrics small{font-size:7px}
+ .map-head{top:3%;left:6%}.map-head h2,.vaulthead h2{font-size:32px}
+ .orbital-map{inset:14% 4% 36% 4%}
+ .map-node{width:75px;height:65px}.map-node:before{width:46px;height:46px}.map-node .glyph{font-size:19px}.map-node small{font-size:7px}
+ .map-side{top:auto;bottom:2%;left:5%;right:5%;width:auto;min-width:0;padding:10px 13px}
+ .map-side h3{font-size:17px;margin:6px 0}.map-side p{font-size:9px;line-height:1.5;margin:5px 0}.map-side .map-info{padding:5px 0;margin-top:5px;font-size:8px}
+ .map-side .primary{padding:8px 13px;font-size:10px}.map-legend{display:none}
+ .vaulthead{top:3%}.vault-layout{inset:16% 4% 3%;display:flex;flex-direction:column;gap:8px}
+ .hex-list{flex:0 0 56%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-height:0}
+ .hex{min-height:0}.hex:before{width:60px;height:60px}.hex .glyph{font-size:25px}.hex strong{font-size:10px;margin-top:23px}.hex small{font-size:7px}
+ .vault-panel{flex:1;width:100%;max-height:none;min-height:0;padding:11px 12px;align-self:stretch}
+ .vault-panel h3{font-size:16px;margin:6px 0}.vault-panel p{font-size:9px;line-height:1.5;margin:4px 0}.vault-panel .line{margin:5px 0}.vault-panel .stats{font-size:8px}
+ .vault-panel .primary{padding:9px;font-size:10px}
+ .footer{height:50px;padding:0 5px 0 55px;gap:0}.footer button{font-size:8px;padding:8px 5px}.footer .hint{display:none}
+ .modal{padding:18px}.modal h2{font-size:23px}
+}
+@media(max-height:680px) and (min-width:721px){.homecontent{top:10%}.homecontent h1{font-size:72px}.gyro-wrap{height:69%}.hex{min-height:150px}.vault-layout{inset:24% 3% 4%}}
+@media(prefers-reduced-motion:reduce){.gyro,.gyro:before,.gyro-line{animation:none!important}.scene{transition:none!important}}
+
+/* ━━━━━━━ CUSTOM MISSION MAP + REACTOR VAULT ━━━━━━━
+   No reference-video UI artwork: all elements below are CSS/SVG.
+   Both areas use separate composition zones so routes, cards and data do not overlap.
+*/
+.scene-map .orbit-lines,.scene-vault .orbit-lines{display:none}
+.scene-map .scene-overlay{background:linear-gradient(95deg,#02111be8,#061a2db2 51%,#03111edf),radial-gradient(ellipse at 39% 54%,#12628d22,transparent 60%)}
+.scene-vault .scene-overlay{background:linear-gradient(110deg,#010a14f2,#04172bd5 52%,#020b19ef),radial-gradient(ellipse at 55% 61%,#166e9d24,transparent 64%)}
+/* Map header and left navigation are preserved. Radar stage is a purpose-built scene. */
+.scene-map .map-head{left:5%;top:5%}
+.scene-map .map-head h2{font-size:clamp(38px,4.2vw,62px);letter-spacing:.04em}
+.scene-map .orbital-map{inset:21% 31% 15% 4%;border:1px solid #2b90ae45;background:radial-gradient(ellipse at 50% 50%,#0d375b50,#020e2020 60%,transparent 80%);clip-path:polygon(3% 0,100% 0,100% 94%,97% 100%,0 100%,0 8%)}
+.scene-map .orbital-map:before{content:"MISSION CORRIDOR  •  4 SIGNAL NODES";position:absolute;left:24px;top:16px;color:#9feefa80;font:9px monospace;letter-spacing:.18em}
+.scene-map .orbital-map:after{content:"SYNC / 06 : 04";position:absolute;right:18px;bottom:14px;color:#73cde4b8;font:10px monospace;letter-spacing:.13em}
+.mission-path{inset:0;pointer-events:none}
+.mission-path path,.mission-path ellipse{fill:none}
+.mission-path .trajectory-ghost{stroke:#1fa6da;stroke-width:22;opacity:.10;filter:url(#trail-glow)}
+.mission-path .trajectory-glow{stroke:#37d6ff;stroke-width:6;opacity:.3;filter:url(#trail-glow)}
+.mission-path .trajectory-main{stroke:url(#trail-grad);stroke-width:3.2;stroke-linecap:round;opacity:.92}
+.mission-path .trajectory-moving{stroke:#e0ffff;stroke-width:3;stroke-linecap:round;stroke-dasharray:4 20;animation:rail-flow 4s linear infinite}
+.mission-path .radar-ring{stroke:#4bdfff;stroke-width:1.1;opacity:.17;stroke-dasharray:8 16}
+.mission-path .radar-ring.faint{opacity:.09}
+.mission-path .crossline{stroke:#3bbbdc;stroke-width:1;opacity:.12;stroke-dasharray:3 13}
+@keyframes rail-flow{to{stroke-dashoffset:-240}}
+/* Distinct true hex stations: visible icons, title and index, no tiny floating symbols */
+.scene-map .map-node{width:clamp(110px,10.5vw,154px);height:clamp(111px,12.5vw,158px);color:#e8ffff;gap:7px;filter:drop-shadow(0 10px 18px #020d1e9c);transition:filter .2s,scale .2s}
+.scene-map .map-node:before{top:47%;width:clamp(74px,7vw,102px);height:clamp(82px,7.6vw,110px);transform:translate(-50%,-50%);clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%);background:linear-gradient(150deg,#154969ee,#061729f5);border:0;box-shadow:none}
+.scene-map .map-node:after{content:"";position:absolute!important;left:50%;top:47%!important;width:clamp(76px,7vw,105px);height:clamp(84px,7.7vw,114px);right:auto!important;color:transparent!important;transform:translate(-50%,-50%);clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%,50% 4%,90% 27%,90% 73%,50% 96%,10% 73%,10% 27%,50% 4%);background:#5fd7f7b9;pointer-events:none;box-shadow:none}
+.scene-map .map-node.active:before{background:linear-gradient(140deg,#166a92,#071b36);filter:drop-shadow(0 0 16px #33eaff)}
+.scene-map .map-node.active:after{background:#d4ffff}
+.scene-map .map-node .glyph{font-size:clamp(29px,3.1vw,46px);font-weight:700;z-index:3;color:#bbfaff;text-shadow:0 0 14px #3cf4ff,0 0 4px #fff;transform:translateY(-5px)}
+.scene-map .map-node small{position:absolute;z-index:4;top:calc(47% + 58px);left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:.05em;font-weight:900;color:#c4f8ff;text-shadow:0 1px 8px #021227;white-space:nowrap}
+.scene-map .map-node.done .glyph{color:#c5ffae}
+.scene-map .map-node:hover{filter:drop-shadow(0 0 20px #5df8ff);scale:1.065}
+.scene-map .map-side{right:3%;top:22%;width:26%;min-width:0;max-width:390px;padding:24px 24px 23px;background:linear-gradient(145deg,#0b2840e8,#041629ec);border:1px solid #65cfef8c;border-top:3px solid #73efff;box-shadow:0 17px 35px #0008,0 0 30px #18b7ec0f}
+.scene-map .map-side:before{content:"◈  MISSION CONTROL";display:block;color:#a5f6ff;font:10px monospace;letter-spacing:.14em;border-bottom:1px solid #57c3e24d;padding-bottom:16px;margin-bottom:20px}
+.scene-map .map-side .code{display:inline-block;color:#69ebf3;background:#0b4361b0;padding:7px 9px}
+.scene-map .map-side h3{font-size:clamp(20px,2.3vw,34px);line-height:1.35;margin:17px 0 13px}
+.scene-map .map-side p{line-height:1.75;margin:0 0 15px}
+.scene-map .map-side .map-info{margin:16px 0 20px;padding:16px 0;border-top:1px solid #3dabc95d;border-bottom:1px solid #3dabc95d}
+.scene-map .map-side .primary{width:100%;clip-path:none;box-shadow:none;padding:15px 10px}
+.scene-map .map-legend{left:5%;bottom:5%;color:#98d8eacc}
+/* Vault: 2x2 rows of self-contained control pods instead of four flat rectangles. */
+.scene-vault .vaulthead{left:5%;top:5%}
+.scene-vault .vault-layout{inset:23% 4% 8% 4%;grid-template-columns:minmax(0,1fr) minmax(260px,30%);gap:clamp(14px,2vw,26px)}
+.scene-vault .hex-list{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:15px;align-content:stretch;min-height:0}
+.scene-vault .hex{min-width:0;min-height:0;display:grid;grid-template-columns:clamp(78px,7.5vw,118px) minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;justify-items:start;gap:5px 11px;text-align:left;padding:clamp(12px,1.5vw,24px);clip-path:polygon(0 0,94% 0,100% 11%,100% 100%,7% 100%,0 87%);background:linear-gradient(118deg,#102f49de,#031625ed);border:1px solid #3d92ad87;box-shadow:inset 0 0 35px #1481b50d}
+.scene-vault .hex:before{content:"";position:absolute;left:14px;top:50%;width:clamp(72px,7.5vw,112px);height:clamp(72px,7.5vw,112px);transform:translateY(-50%);border:0;clip-path:polygon(50% 0,92% 25%,92% 75%,50% 100%,8% 75%,8% 25%);background:radial-gradient(circle at center,#0c6a8cb8,#052642a6);box-shadow:inset 0 0 0 3px #64dffe8a;opacity:1}
+.scene-vault .hex:after{content:"";position:absolute;left:14px;top:50%;width:clamp(72px,7.5vw,112px);height:clamp(72px,7.5vw,112px);transform:translateY(-50%);clip-path:polygon(50% 0,92% 25%,92% 75%,50% 100%,8% 75%,8% 25%,50% 4%,89% 27%,89% 73%,50% 96%,11% 73%,11% 27%,50% 4%);background:#74dffe9f;pointer-events:none}
+.scene-vault .hex .glyph{position:relative;grid-column:1;grid-row:1/3;font-size:clamp(30px,3vw,48px);font-weight:600;justify-self:center;align-self:center;margin:0;transform:none;color:#c9ffff;text-shadow:0 0 13px #13e8f5}
+.scene-vault .hex strong{position:relative;grid-column:2;grid-row:1;font-size:clamp(13px,1.25vw,19px);margin:0;line-height:1.45;white-space:normal;text-align:left;max-width:100%}
+.scene-vault .hex small{position:relative;grid-column:2;grid-row:2;font-size:10px;margin:0;color:#a6cfe1;line-height:1.45;white-space:normal}
+.scene-vault .hex.done{border-color:#a3f6a0}
+.scene-vault .hex.active{transform:translateY(-4px);background:linear-gradient(110deg,#125a74ed,#052c47ed);border-color:#87efff;box-shadow:0 9px 28px #06263f9c}
+.scene-vault .hex:hover{border-color:#b2faff;transform:translateY(-4px)}
+.scene-vault .vault-panel{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-height:0;padding:clamp(20px,2.4vw,36px);background:linear-gradient(150deg,#0a2b45eb,#031321f0);border:1px solid #5daed08f;box-shadow:inset 0 0 45px #2bbaec0b}
+.scene-vault .vault-panel:before{content:"TRAINING / LAB NODE";align-self:flex-start;background:#0c5278aa;border:1px solid #61bbd96f;padding:7px 11px;color:#99efff;font:9px monospace;letter-spacing:.16em;margin-bottom:18px}
+.scene-vault .vault-panel h3{font-size:clamp(22px,2.5vw,37px);line-height:1.4;margin:16px 0}
+.scene-vault .vault-panel p{font-size:12px;margin:8px 0 14px}
+.scene-vault .vault-panel .line{margin:15px 0}
+.scene-vault .vault-panel .stats{margin-bottom:22px;border-bottom:1px solid #3a91b166;padding-bottom:15px}
+.scene-vault .vault-panel .primary{clip-path:none;box-shadow:none;margin-top:auto;min-height:46px}
+@media(max-width:1060px) and (min-width:721px){
+ .scene-map .orbital-map{right:33%}.scene-map .map-side{width:28%;padding:16px}
+ .scene-map .map-node{width:100px;height:115px}
+ .scene-map .map-node small{font-size:9px;top:calc(47% + 49px)}
+ .scene-vault .vault-layout{grid-template-columns:minmax(0,1fr) 33%}
+ .scene-vault .hex{grid-template-columns:72px 1fr;gap:5px 7px;padding:10px}
+ .scene-vault .hex:before,.scene-vault .hex:after{width:65px;height:70px;left:8px}
+ .scene-vault .hex strong{font-size:13px}.scene-vault .hex small{font-size:9px}
+ .scene-vault .vault-panel{padding:18px}
+}
+@media(max-width:720px){
+ .scene-map .map-head{top:4%}.scene-map .map-head h2{font-size:30px}
+ .scene-map .orbital-map{inset:15% 4% 37% 4%;border-color:#279eb35f}
+ .scene-map .orbital-map:before{font-size:7px;left:9px;top:8px}
+ .scene-map .orbital-map:after{font-size:7px;right:8px;bottom:9px}
+ .scene-map .map-node{width:70px;height:90px;gap:0}
+ .scene-map .map-node:before{width:49px;height:58px}
+ .scene-map .map-node:after{width:51px;height:60px}
+ .scene-map .map-node .glyph{font-size:22px;transform:translateY(-2px)}
+ .scene-map .map-node small{top:calc(47% + 32px);font-size:7px;letter-spacing:-.02em}
+ .scene-map .map-side{top:auto;left:4%;right:4%;bottom:2%;width:auto;max-width:none;padding:11px 15px;min-width:0}
+ .scene-map .map-side:before{display:none}
+ .scene-map .map-side .code{font-size:8px;padding:4px 6px}
+ .scene-map .map-side h3{font-size:18px;margin:5px 0}
+ .scene-map .map-side p{font-size:9px;margin:5px 0;line-height:1.5}
+ .scene-map .map-side .map-info{font-size:8px;margin:6px 0;padding:6px 0}
+ .scene-map .map-side .primary{padding:9px 10px;font-size:10px}
+ .scene-vault .vaulthead{top:3%}.scene-vault .vaulthead h2{font-size:30px}
+ .scene-vault .vault-layout{inset:15% 4% 2%;display:flex;flex-direction:column;gap:9px}
+ .scene-vault .hex-list{flex:0 0 56%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:7px}
+ .scene-vault .hex{grid-template-columns:1fr;grid-template-rows:52px auto auto;gap:3px;padding:6px 5px;justify-items:center;align-content:center;text-align:center}
+ .scene-vault .hex:before,.scene-vault .hex:after{width:50px;height:55px;left:50%;top:6px;transform:translateX(-50%)}
+ .scene-vault .hex .glyph{grid-column:1;grid-row:1;font-size:22px;align-self:center}
+ .scene-vault .hex strong{grid-column:1;grid-row:2;font-size:10px;text-align:center;line-height:1.2}
+ .scene-vault .hex small{grid-column:1;grid-row:3;font-size:7px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .scene-vault .vault-panel{flex:1;align-self:stretch;display:block;min-height:0;overflow-y:auto;padding:11px 13px}
+ .scene-vault .vault-panel:before{display:none}
+ .scene-vault .vault-panel small{font-size:8px}
+ .scene-vault .vault-panel h3{font-size:18px;margin:6px 0}
+ .scene-vault .vault-panel p{font-size:10px;line-height:1.45;margin:5px 0}
+ .scene-vault .vault-panel .line{margin:8px 0}
+ .scene-vault .vault-panel .stats{font-size:8px;line-height:1.5;margin:6px 0;padding-bottom:5px}
+ .scene-vault .vault-panel .primary{width:100%;min-height:0;padding:9px 10px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.mission-path .trajectory-moving{animation:none!important}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TRANSPARENT ORBITAL HUD · 2026 redesign
+   Visual system: transparent surfaces, thin cyan paths, restrained
+   navigation stations. The original moving video remains untouched.
+   All functional JS IDs and saved task states stay intact.
+   ══════════════════════════════════════════════════════════════════════ */
+:root { --ink:#efffff;--muted:#add5e5;--edge:#78dffa; }
+#app, .scene, .scene-overlay, .scene-home .scene-overlay,
+.scene-map .scene-overlay, .scene-vault .scene-overlay {
+  background:transparent!important;
+}
+#app::before { background:transparent!important; }
+#app::after { opacity:.05; }
+#bgVideo { filter:saturate(1.04) contrast(1.03) brightness(.86); }
+.hud-grid { opacity:.10; }
+
+/* Completely transparent surfaces: the video is visible behind every UI zone. */
+.topbar,.leftside,.footer,.status,.topbar button,
+.leftside button,.leftside button.active,.footer button,.footer button.active,
+.map-side,.scene-map .map-side,.scene-map .map-side .code,
+.orbital-map,.scene-map .orbital-map,.hex,.scene-vault .hex,
+.hex.active,.scene-vault .hex.active,.vault-panel,.scene-vault .vault-panel,
+.scene-vault .vault-panel::before,.overlay,.modal,.modal-header button,
+.modal textarea,.modal .actions button,.modal .actions button.secondary,
+.primary,.toast,.scene-map .map-node,.map-node::before,
+.scene-map .map-node::before,.scene-map .map-node::after,
+.hex::before,.scene-vault .hex::before,.scene-vault .hex::after {
+  background:transparent!important;
+  background-color:transparent!important;
+  box-shadow:none!important;
+}
+.topbar, .leftside, .footer { backdrop-filter:none!important; }
+.topbar { border-bottom:1px solid #73e8f64a; }
+.leftside { border-right:1px solid #73e8f63d; }
+.footer { border-top:1px solid #73e8f63d; }
+.topbar .logo, .homecontent h1, .map-head h2, .vaulthead h2,
+.map-side h3,.vault-panel h3 { text-shadow:0 2px 15px #00152a,0 0 12px #002c52; }
+.map-side p,.vault-panel p,.homecontent p,.map-info,
+.hex small,.hex strong,.map-legend { text-shadow:0 2px 9px #001324; }
+.leftside button.active { border-color:#69ecf6a8; }
+.leftside button:hover,.topbar button:hover { background:transparent!important; }
+.primary,.modal .actions button { color:#caffff;border:1px solid #72f8f0!important;
+  clip-path:none;border-radius:3px;letter-spacing:.08em;
+  text-shadow:0 0 12px #2ce5e583; }
+.primary:hover,.modal .actions button:hover { color:#fff; border-color:#fff!important; }
+.status { border-color:#6af1eb66; }
+.overlay { backdrop-filter:blur(11px); }
+.modal { border:1px solid #6ddfec80;border-radius:13px; }
+.modal textarea { border:1px solid #6ee2fa70; }
+.toast { border-radius:8px; }
+.scene::after { opacity:.24; }
+
+/* Orbit map: independent right-side info zone + spacious open star chart */
+.scene-map .map-head { left:5%;top:5%; }
+.scene-map .orbital-map {
+  inset:23% 32% 14% 4.5%;
+  clip-path:none!important;
+  border:0!important;
+  overflow:visible;
+}
+.scene-map .orbital-map::before {
+  content:"ORBITAL NAVIGATION  /  04 WAYPOINTS";
+  left:2.5%;top:0;color:#a4ecf5a8;
+  font:9px ui-monospace,Consolas,monospace;letter-spacing:.17em;
+}
+.scene-map .orbital-map::after {
+  content:"TRAJECTORY · ACTIVE";
+  right:2%;bottom:0;color:#a4ecf5a8;font:9px ui-monospace,Consolas,monospace;
+}
+.scene-map .mission-path { width:100%;height:100%;overflow:visible; }
+.mission-path .orbit-guide {
+  fill:none;stroke:#9fddfa;stroke-width:1;stroke-opacity:.16;
+  stroke-dasharray:3 10;vector-effect:non-scaling-stroke;
+}
+.mission-path .orbit-dim { stroke-opacity:.09;stroke-dasharray:2 13; }
+.mission-path .orbit-axis { stroke:#82e5f5;stroke-opacity:.10;
+  stroke-dasharray:2 14;stroke-width:1;fill:none;vector-effect:non-scaling-stroke; }
+.mission-path .orbit-diagonal { stroke-opacity:.055; }
+.mission-path .orbit-markers circle { fill:none;stroke:#b6f7ff;stroke-width:1.2;stroke-opacity:.42; }
+.mission-path .orbit-markers .orbit-core { fill:#a1e7fc;stroke:none; }
+.mission-path .orbit-markers path {stroke:#adf4ff;stroke-opacity:.32;stroke-width:1;fill:none;}
+.mission-path .orbit-route-shadow { fill:none;stroke:#16c9ed;stroke-opacity:.16;
+  stroke-width:9;filter:url(#orbit-point-glow);vector-effect:non-scaling-stroke; }
+.mission-path .orbit-route { fill:none;stroke:url(#orbit-route-color);
+  stroke-width:2;stroke-opacity:.92;vector-effect:non-scaling-stroke; }
+.mission-path .orbit-route-flow { fill:none;stroke:#e9ffff;stroke-opacity:.95;
+  stroke-width:2;stroke-dasharray:2 24;stroke-linecap:round;
+  animation:orbit-follow 6s linear infinite;vector-effect:non-scaling-stroke; }
+.mission-path .orbit-stations circle { fill:none;stroke:#76eaff;
+  stroke-opacity:.25;stroke-width:1;stroke-dasharray:2 6; }
+@keyframes orbit-follow {to{stroke-dashoffset:-260}}
+.scene-map .map-node {
+  width:clamp(108px,10vw,136px);height:clamp(118px,12vw,150px);
+  border:0;filter:none!important;scale:1!important;gap:0;
+  transition:transform .2s,color .2s;
+}
+.scene-map .map-node:hover { transform:translate(-50%,-50%) scale(1.07); }
+.scene-map .map-node::before {
+  content:"";position:absolute;left:50%;top:47%;
+  width:clamp(63px,6vw,82px);height:clamp(63px,6vw,82px);
+  border:1px solid #70e5f7b8!important;
+  border-radius:50%;clip-path:none!important;
+  transform:translate(-50%,-50%);opacity:.95;
+}
+.scene-map .map-node::after {
+  content:"";position:absolute!important;left:50%;top:47%!important;
+  width:clamp(77px,7.2vw,100px);height:clamp(77px,7.2vw,100px);
+  border:1px dashed #65d6ea7b; border-radius:50%;
+  clip-path:none!important;transform:translate(-50%,-50%);
+  right:auto!important;pointer-events:none;opacity:.45;
+}
+.scene-map .map-node.active::before { border:2px solid #d8ffff!important; }
+.scene-map .map-node.active::after { opacity:.85; }
+.scene-map .map-node.done::after { border-color:#b9f4c6; }
+.scene-map .map-node .glyph { position:relative;z-index:3;font-size:clamp(25px,2.6vw,35px);
+  font-weight:500;color:#d2faff;transform:translateY(-5px);
+  text-shadow:0 0 10px #19bcf1; }
+.scene-map .map-node small {
+  top:calc(47% + 55px);font:600 10px ui-monospace,Consolas,monospace;
+  color:#e4faff;letter-spacing:.02em;text-shadow:0 2px 9px #00101f;
+}
+.scene-map .map-side {
+  top:24%;right:4%;width:25%;max-width:360px;min-width:0;
+  padding:22px 20px 24px;
+  border:1px solid #7de8f26e!important;border-left:2px solid #76f1fb!important;
+  border-radius:6px;
+}
+.scene-map .map-side::before {border-bottom-color:#7de8f245;}
+.scene-map .map-side .code {border:1px solid #65dbe65c; }
+.scene-map .map-side .primary {width:100%;}
+.scene-map .map-legend {bottom:4%;left:5%;}
+
+/* Training pods: translucent-looking LINEWORK, actual fills all transparent */
+.scene-vault .hex {
+  clip-path:none!important;border:1px solid #76d9ed75!important;
+  border-radius:10px;padding:15px!important;
+}
+.scene-vault .hex::before,.scene-vault .hex::after {
+  clip-path:none!important;border-radius:50%;
+  border:1px solid #78e7f5bb!important;
+}
+.scene-vault .hex::after { border-style:dashed!important;opacity:.55; }
+.scene-vault .hex.active { border-color:#d1ffff!important;transform:translateY(-3px); }
+.scene-vault .vault-panel { border:1px solid #87d9e987;border-radius:10px; }
+.scene-vault .vault-panel::before { border:1px solid #68c9d878; }
+.scene-vault .vault-panel .line { background:#70cbe85a; }
+@media(max-width:1100px) and (min-width:721px) {
+ .scene-map .orbital-map { right:35%; }
+ .scene-map .map-side { right:2.5%;width:30%;padding:16px; }
+ .scene-map .map-node small { top:calc(47% + 49px); }
+}
+@media(max-width:720px) {
+ .scene-map .orbital-map { inset:15% 4% 38% 4%;border:0!important; }
+ .scene-map .orbital-map::before {font-size:7px;top:0;left:1%;}
+ .scene-map .orbital-map::after {font-size:7px;bottom:0;}
+ .scene-map .map-node {width:68px;height:86px;}
+ .scene-map .map-node::before {width:40px;height:40px;}
+ .scene-map .map-node::after {width:48px;height:48px;}
+ .scene-map .map-node .glyph {font-size:18px;transform:translateY(-4px);}
+ .scene-map .map-node small {top:calc(47% + 29px);font-size:7px;letter-spacing:-.035em;}
+ .scene-map .map-side {top:auto;bottom:1%;left:4%;right:4%;width:auto;max-width:none;padding:11px 13px;}
+ .scene-vault .hex {padding:5px!important;}
+ .scene-vault .hex::before,.scene-vault .hex::after {width:44px;height:44px;top:6px;}
+ .scene-vault .vault-panel {padding:11px 13px;}
+}
+@media(prefers-reduced-motion:reduce) {
+ .mission-path .orbit-route-flow {animation:none!important;}
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   MOONLIGHT / NO-COLLISION RESPONSIVE COMPOSITION
+   Video story: luminous silver-haired heroine over a purple moonlit cosmos.
+   Reserve the RIGHT 48% for her face/body; UI remains on LEFT ~48%.
+   Palette: midnight plum, pearlescent lavender, pale ice, subtle lilac.
+   No opaque cards, panels, backgrounds, or decorative art over her face.
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#080614;
+  --navy:#100d25;
+  --cyan:#cfb4ff;
+  --aqua:#efe9ff;
+  --blue:#9999fc;
+  --lime:#f3ddff;
+  --ink:#f8f5ff;
+  --muted:#c9c4e8;
+  --edge:#ab94e6;
+  --pink:#f2cfff;
+  --page-accent:#d5bcff;
+}
+#app{background:#080614!important;isolation:isolate}
+#bgVideo{
+  display:block!important;position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;
+  object-fit:cover;object-position:center center;z-index:-6;
+  background:transparent!important;
+  filter:saturate(1.05) brightness(.88) contrast(1.04)!important;
+  transform:none!important;
+}
+#app::before{
+  background:linear-gradient(90deg,
+    rgba(5,5,18,.88) 0%,
+    rgba(7,5,22,.82) 19%,
+    rgba(10,7,29,.67) 36%,
+    rgba(11,8,29,.27) 53%,
+    rgba(5,4,13,0) 72%)!important;
+}
+#app::after{opacity:.045}
+.hud-grid{opacity:.045}
+.scene,.scene .scene-overlay{background:transparent!important}
+.scene::after{
+  background:linear-gradient(90deg,
+    rgba(8,6,27,.42) 0%,
+    rgba(8,6,27,.2) 39%,
+    transparent 56%)!important;
+}
+.scene-map .scene-overlay,.scene-vault .scene-overlay,.scene-home .scene-overlay{
+  background:transparent!important;
+}
+.scene .orbit-lines{opacity:.075;right:50%;overflow:hidden}
+.topbar,.leftside,.footer{
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  border-color:rgba(218,193,255,.28)!important;
+}
+.topbar{height:64px;padding-right:26px}
+.leftside{top:64px;width:68px;bottom:52px}
+.footer{height:52px;padding-left:85px}
+.scene{inset:64px 0 52px 68px}
+.top-center{letter-spacing:.08em;color:#b6b1d1}
+.logo em{color:#ddc1ff}
+.logo small{color:#c5b7f4}
+.topstatus .status{color:#f4dfff;border-color:#c5a7ec75}
+.topbar button{border-color:#c5b0ec70;color:#e7d8ff}
+.topbar button:hover,.leftside button:hover{background:transparent!important;color:#fff!important}
+.leftside button{color:#a6a1c5}
+.leftside button.active{background:transparent!important;border-color:#d9bfff8e;color:#f7e7ff;box-shadow:none!important}
+.footer button{color:#b1aace}
+.footer button.active{color:#e6d0ff;border-bottom-color:#c5a1ff}
+.footer .hint{color:#aaa1d0}
+.eyebrow,.map-head small,.vaulthead small{color:#d0baff!important}
+.eyebrow::before{background:#cdb5ff!important}
+.homecontent h1 span{color:#e9caff!important}
+.homecontent h1{font-size:clamp(48px,5.9vw,91px);letter-spacing:-.045em;
+  text-shadow:0 3px 20px #04020fe0}
+.homecontent h2{color:#f4efff;font-size:clamp(16px,1.55vw,24px);line-height:1.5}
+.homecontent p,.map-side p,.vault-panel p{color:#ddd6f0;line-height:1.75}
+.hero-metrics div{border-top-color:#d6bdff!important}
+.hero-metrics small{color:#c4bfda!important}
+.primary{
+  color:#f6eaff!important;
+  background:transparent!important;
+  border:1px solid rgba(231,204,255,.86)!important;
+  border-radius:3px;
+  clip-path:none!important;
+  box-shadow:none!important;
+  text-shadow:0 1px 11px #0b0624;
+  padding:12px 22px;
+}
+.primary:hover{background:transparent!important;border-color:#fff!important;color:#fff!important}
+.homecontent{
+  z-index:12!important;top:16%;left:4.9%;
+  width:42%!important;max-width:570px!important;
+}
+.homecontent p{max-width:460px}
+.hero-metrics{gap:clamp(12px,1.5vw,22px)}
+/* Remove the older animated gyro. The uploaded video's character is the only hero. */
+.gyro-wrap,.gyro,.gyro-label,.gyro-line{display:none!important}
+
+/* Chart sits within left safe-zone, and every waypoint is selectable. */
+.scene-map .map-head{left:4.7%;top:4%}
+.scene-map .map-head h2{font-size:clamp(31px,3.5vw,51px)}
+.scene-map .orbital-map{
+  inset:21% 53% 40% 3.7%!important;
+  background:transparent!important;
+  border:0!important;clip-path:none!important;
+  overflow:visible!important;
+  z-index:9;
+}
+.scene-map .orbital-map::before,.scene-map .orbital-map::after{
+  color:#c6aaf6bb;font-size:8px;
+}
+.scene-map .mission-path .orbit-guide{stroke:#c6bbff;stroke-opacity:.2}
+.scene-map .mission-path .orbit-axis{stroke:#c6a8ff;stroke-opacity:.1}
+.scene-map .mission-path .orbit-route{stroke:#d0c1ff;stroke-opacity:.9}
+.scene-map .mission-path .orbit-route-shadow{stroke:#c5a9ff;opacity:.17}
+.scene-map .mission-path .orbit-route-flow{stroke:#fff3ff}
+.scene-map .map-node{
+  width:clamp(83px,7.5vw,116px);
+  height:clamp(90px,9vw,120px);
+  color:#f0eaff;
+}
+.scene-map .map-node:before{width:clamp(53px,5vw,71px);height:clamp(53px,5vw,71px);border-color:#d4c2ff!important}
+.scene-map .map-node:after{width:clamp(64px,6vw,86px);height:clamp(64px,6vw,86px);border-color:#c6b0ef!important}
+.scene-map .map-node .glyph{font-size:clamp(22px,2.25vw,31px);color:#f5eeff;text-shadow:0 0 12px #8c6cff}
+.scene-map .map-node small{font-size:9px;color:#efe9ff;top:calc(47% + 45px)}
+.scene-map .map-node.active:before{border-color:#fff!important}
+.scene-map .map-side{
+  z-index:10;left:5%;right:auto;top:65%;bottom:auto;
+  width:41.7%;max-width:none;min-width:0;
+  padding:11px 17px 12px!important;
+  background:transparent!important;
+  border:0!important;border-left:2px solid #d8baff9a!important;
+  box-shadow:none!important;
+}
+.scene-map .map-side::before{
+  content:"MISSION CONTROL";margin:0 0 7px;padding:0 0 7px;
+  font-size:9px;color:#d3c4ff;border-bottom-color:#cab4f752;
+}
+.scene-map .map-side .code{padding:3px 6px;background:transparent!important;color:#d0bbff;border:1px solid #d6baff5c}
+.scene-map .map-side h3{font-size:clamp(17px,1.65vw,25px);margin:8px 0 5px}
+.scene-map .map-side p{font-size:11px;margin:0 0 7px;line-height:1.55}
+.scene-map .map-side .map-info{
+  font-size:9px;margin:6px 0 8px;padding:6px 0;
+  border-color:#bdacf751;color:#c5b9e9;
+}
+.scene-map .map-side .primary{padding:9px 10px;width:100%}
+.scene-map .map-legend{left:5%;bottom:2%;font-size:8px;color:#bbb1e0}
+
+/* All training cards + control panel aligned on left, no text on the face. */
+.scene-vault .vaulthead{left:5%;top:4%}
+.scene-vault .vaulthead h2{font-size:clamp(31px,3.5vw,51px)}
+.scene-vault .vault-layout{
+  inset:20% 52% 4% 4%!important;
+  width:auto!important;display:flex!important;
+  flex-direction:column;gap:9px;
+  grid-template-columns:none!important;
+}
+.scene-vault .hex-list{
+  flex:0 0 54%;min-height:0;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));
+  gap:9px;
+}
+.scene-vault .hex{
+  clip-path:none!important;border:1px solid #c0b2ee7d!important;
+  border-radius:6px;
+  background:transparent!important;box-shadow:none!important;
+  padding:8px 11px!important;
+  grid-template-columns:58px minmax(0,1fr);
+  gap:3px 9px;
+  min-height:0;
+}
+.scene-vault .hex:before,.scene-vault .hex:after{
+  width:52px;height:52px;left:10px;top:50%;
+  border-color:#c5bcf1!important;background:transparent!important;
+  box-shadow:none!important;
+}
+.scene-vault .hex .glyph{font-size:25px;color:#f8f2ff;text-shadow:0 0 12px #a99aff}
+.scene-vault .hex strong{font-size:clamp(11px,1.05vw,15px);color:#fff9ff;line-height:1.35}
+.scene-vault .hex small{font-size:9px;color:#c9c0df}
+.scene-vault .hex.active{
+  border-color:#f4dfff!important;
+  background:transparent!important;transform:translateY(-2px)!important;
+}
+.scene-vault .vault-panel{
+  flex:1;min-height:0;max-height:none;
+  display:flex;flex-direction:column;justify-content:center;
+  border:0!important;border-left:2px solid #d8baff9a!important;
+  border-radius:0;
+  background:transparent!important;
+  box-shadow:none!important;overflow:auto;
+  padding:9px 16px!important;
+}
+.scene-vault .vault-panel::before{display:none}
+.scene-vault .vault-panel small{font-size:9px;color:#d3c4ff}
+.scene-vault .vault-panel h3{font-size:clamp(17px,1.6vw,24px);margin:5px 0}
+.scene-vault .vault-panel p{font-size:11px;line-height:1.5;margin:3px 0}
+.scene-vault .vault-panel .line{margin:5px 0;background:#b9a8e54f}
+.scene-vault .vault-panel .stats{margin:2px 0 7px;padding:4px 0;font-size:9px;line-height:1.4}
+.scene-vault .vault-panel .primary{min-height:35px;margin:2px 0;padding:7px 12px}
+
+/* All overlay surfaces remain transparent, including dialogs. */
+.map-side,.vault-panel,.hex,.modal,.status,.topbar button,.topbar,.leftside,.footer,
+.modal-header button,.modal .actions button,.modal textarea,.toast{
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.modal{border-color:#c7b5f5;border-radius:10px;backdrop-filter:blur(17px)}
+.modal textarea{border-color:#cabdf0}
+.modal .actions button{color:#f6ecff!important;border:1px solid #c8b3ef!important}
+.modal .actions button.secondary{color:#e4d7f6!important}
+.overlay{background:rgba(6,5,20,.45)!important;backdrop-filter:blur(14px)}
+.toast{border-color:#e6d0ff}
+@media(max-width:1120px) and (min-width:721px){
+ .scene-map .map-side{width:44%}
+ .scene-map .orbital-map{right:51%!important}
+ .scene-vault .vault-layout{right:50%!important}
+ .scene-map .map-node small{font-size:8px}
+ .scene-vault .hex{grid-template-columns:44px 1fr}
+ .scene-vault .hex:before,.scene-vault .hex:after{left:5px;width:43px;height:43px}
+ .scene-vault .hex .glyph{font-size:21px}
+ .scene-vault .hex strong{font-size:11px}
+ .scene-vault .hex small{font-size:8px}
+}
+/* Portrait: title/cards first, character remains on the right. */
+@media(max-width:720px){
+ #app{min-height:610px}
+ .topbar{height:54px;padding-right:7px}
+ .top-center{display:none}
+ .leftside{top:54px;bottom:49px;width:51px;padding:10px 2px}
+ .leftside button{width:43px}
+ .footer{height:49px;padding-left:51px}
+ .scene{inset:54px 0 49px 51px}
+ #bgVideo{object-position:64% center;opacity:.71;filter:saturate(.95) brightness(.7)!important}
+ #app::before{background:linear-gradient(90deg,rgba(5,5,20,.88),rgba(8,7,23,.54) 72%,rgba(7,6,23,.08))!important}
+ .scene::after{background:linear-gradient(90deg,#08061966,#0806191a)!important}
+ .homecontent{top:8%;left:5%;width:83%!important}
+ .homecontent h1{font-size:clamp(43px,10vw,72px)}
+ .homecontent h2{font-size:15px}
+ .homecontent p{font-size:10px;max-width:68%}
+ .hero-metrics{gap:10px;margin-top:16px}
+ .hero-metrics b{font-size:23px}
+ .scene-map .map-head,.scene-vault .vaulthead{top:3%;left:5%}
+ .scene-map .map-head h2,.scene-vault .vaulthead h2{font-size:29px}
+ .scene-map .orbital-map{inset:15% 6% 42% 2%!important}
+ .scene-map .map-node{width:66px;height:74px}
+ .scene-map .map-node:before{width:38px;height:38px}
+ .scene-map .map-node:after{width:47px;height:47px}
+ .scene-map .map-node .glyph{font-size:18px}
+ .scene-map .map-node small{top:calc(47% + 27px);font-size:7px}
+ .scene-map .map-side{
+  left:5%;right:5%;top:auto;bottom:2%;width:auto;max-width:none;
+  padding:10px!important;
+  border-left:2px solid #d8baffbb!important;
+ }
+ .scene-map .map-side::before{display:none}
+ .scene-map .map-side h3{font-size:17px;margin:5px 0}
+ .scene-map .map-side p{font-size:9px;margin:4px 0}
+ .scene-map .map-side .map-info{font-size:8px;margin:4px 0;padding:4px 0}
+ .scene-map .map-side .primary{padding:8px}
+ .scene-map .map-legend{display:none}
+ .scene-vault .vault-layout{inset:15% 5% 2% 4%!important;gap:7px}
+ .scene-vault .hex-list{flex:0 0 55%;gap:6px}
+ .scene-vault .hex{padding:4px!important;grid-template-columns:1fr;grid-template-rows:38px auto auto}
+ .scene-vault .hex:before,.scene-vault .hex:after{width:36px;height:36px;top:4px;left:50%;transform:translateX(-50%)}
+ .scene-vault .hex .glyph{grid-column:1;grid-row:1;font-size:19px}
+ .scene-vault .hex strong{grid-column:1;grid-row:2;font-size:10px;text-align:center}
+ .scene-vault .hex small{grid-column:1;grid-row:3;font-size:7px;text-align:center}
+ .scene-vault .vault-panel{padding:7px 10px!important}
+ .scene-vault .vault-panel h3{font-size:16px}
+ .scene-vault .vault-panel p{font-size:9px}
+ .scene-vault .vault-panel .stats{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .mission-path .orbit-route-flow{animation:none!important}
+}
+
+</style>
+
+<style id="full-transparent-character-fix">
+/* Full transparency + character visibility fix */
+html,body,#app{background:#000 !important;}
+#bgVideo{
+  display:block !important;
+  opacity:1 !important;
+  object-fit:cover !important;
+  object-position:center center !important;
+  filter:saturate(1.03) contrast(1.02) brightness(.98) !important;
+  transform:none !important;
+  z-index:-8 !important;
+}
+#app::before{
+  content:"" !important;
+  position:absolute !important;
+  inset:0 !important;
+  z-index:-7 !important;
+  background:linear-gradient(90deg,
+    rgba(8,6,22,.58) 0%,
+    rgba(8,6,22,.40) 17%,
+    rgba(8,6,22,.18) 30%,
+    rgba(8,6,22,.06) 42%,
+    rgba(8,6,22,0) 58%) !important;
+}
+#app::after,
+.scene::after,
+.scene-overlay,
+.hud-grid,
+.hud-grid::before,
+.hud-grid::after,
+#stars{opacity:.05 !important;}
+.scene-overlay{background:transparent !important;}
+.scene::after{background:transparent !important;}
+
+/* make every layout panel transparent */
+.topbar,.leftside,.footer,
+.status,.topbar button,.leftside button,.footer button,
+.map-side,.vault-panel,.hex,
+.modal,.toast,.overlay,
+.homecontent .primary,
+.scene-map .orbital-map,
+.scene-map .map-side .code,
+.scene-vault .vault-panel .primary,
+.scene-vault .hex.active,
+.scene-vault .hex::before,
+.scene-vault .hex::after,
+.scene-map .map-node::before,
+.scene-map .map-node::after{
+  background:transparent !important;
+  box-shadow:none !important;
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+.overlay{background:rgba(0,0,0,.22) !important;}
+
+.topbar,.leftside,.footer{border-color:rgba(223,206,255,.26) !important;}
+.status,.topbar button,.leftside button,.footer button,
+.map-side,.vault-panel,.hex,.modal,.toast,
+.scene-map .map-side .code,.homecontent .primary,.scene-vault .vault-panel .primary{
+  border-color:rgba(226,210,255,.35) !important;
+}
+
+/* keep text readable while panels stay transparent */
+.homecontent,.map-side,.vault-panel,.hex,.topbar,.leftside,.footer,.modal,.toast{
+  text-shadow:0 2px 12px rgba(5,2,18,.68);
+}
+.homecontent h1,.homecontent h2,.homecontent p,
+.map-side h3,.map-side p,.vault-panel h3,.vault-panel p,
+.hex strong,.hex small,
+.topbar,.leftside,.footer,
+.status,.topbar button,.leftside button,.footer button,
+.map-head h2,.vaulthead h2,.eyebrow,
+.scene-map .map-node small,.scene-map .map-node .glyph,
+.scene-vault .hex .glyph{
+  color:#f4efff !important;
+}
+.logo em,.eyebrow::before,.topstatus .status,.primary,
+.scene-map .map-side .code,
+.scene-map .map-head small,.scene-vault .vaulthead small,
+.scene-vault .vault-panel small,
+.scene-map .map-legend,.hero-metrics small{
+  color:#d9c2ff !important;
+}
+.hero-metrics b,.homecontent h1 span{color:#f1d7ff !important;}
+
+/* ensure the character on the right is visible */
+.homecontent{left:4.8% !important;top:14% !important;width:40% !important;max-width:540px !important;z-index:20 !important;}
+.scene-map .map-head{left:4.7% !important;top:4.5% !important;}
+.scene-map .orbital-map{inset:21% 53% 40% 4% !important;z-index:10 !important;}
+.scene-map .map-side{left:5% !important;right:auto !important;top:66% !important;width:40% !important;border-left:2px solid rgba(221,196,255,.58) !important;z-index:11 !important;}
+.scene-vault .vaulthead{left:5% !important;top:4.5% !important;}
+.scene-vault .vault-layout{inset:19% 52% 4% 4% !important;z-index:12 !important;}
+.scene-vault .vault-panel{border-left:2px solid rgba(221,196,255,.58) !important;}
+
+/* remove any dark fill from special states */
+.leftside button.active,.footer button.active,.topbar button:hover,.leftside button:hover,.homecontent .primary:hover{background:transparent !important;}
+
+/* responsive */
+@media (max-width:720px){
+  #bgVideo{object-position:64% center !important; filter:saturate(1) contrast(1.02) brightness(.92) !important;}
+  #app::before{background:linear-gradient(90deg,rgba(8,6,22,.66),rgba(8,6,22,.28) 48%,rgba(8,6,22,0) 76%) !important;}
+  .homecontent{width:82% !important; max-width:none !important; top:8% !important;}
+  .homecontent p{max-width:70% !important;}
+  .scene-map .orbital-map{inset:16% 6% 42% 2% !important;}
+  .scene-map .map-side{left:5% !important;right:5% !important;top:auto !important;bottom:2% !important;width:auto !important;}
+  .scene-vault .vault-layout{inset:15% 5% 2% 4% !important;}
+}
+</style>
+
+
+<style id="character-visible-video-layer-fix">
+/* Verified H.264 playback with a positive stacking layer.
+   All HUD elements sit above the video; no opaque CSS blocks cover it. */
+#app{isolation:isolate !important; background:#050410 !important;}
+#bgVideo{
+  position:absolute !important;inset:0 !important;
+  width:100% !important;height:100% !important;
+  object-fit:cover !important;object-position:center !important;
+  z-index:0 !important;opacity:1 !important;
+  filter:brightness(1.02) saturate(1.04) contrast(1.01) !important;
+  display:block !important;
+  pointer-events:none !important;
+}
+#app::before,#app::after{pointer-events:none !important;}
+#app::before{
+  z-index:1 !important;
+  background:linear-gradient(90deg,
+    rgba(7,4,22,.36) 0%,
+    rgba(7,4,22,.18) 30%,
+    transparent 52%) !important;
+}
+#app::after{z-index:2 !important;opacity:.025 !important;}
+#stars,.hud-grid{z-index:3 !important;pointer-events:none !important;opacity:.06 !important;}
+.topbar,.leftside,.footer{z-index:35 !important;}
+.scene{z-index:6 !important;}
+.scene-overlay,.scene::after{background:transparent !important;}
+.topbar,.leftside,.footer,.status,.map-side,.vault-panel,.hex,.modal,.toast,
+.topbar button,.leftside button,.footer button,.primary,.map-node,.overlay{
+  background-color:transparent !important;
+  box-shadow:none !important;
+}
+.topbar,.leftside,.footer,.status,.map-side,.vault-panel,.hex,.modal,
+.topbar button,.leftside button,.footer button,.primary{
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+}
+@media(max-width:720px){
+  #bgVideo{object-position:61% center !important;}
+}
+</style>
+
+<style id="abyss-purple-readability-v3">
+/*
+ ABYSS 06 — Purple Portrait Readability Pass
+ Story: violet-line character occupies the center/right of the video frame,
+ while the left third carries sharp, legible mission terminals.
+ Palette: dark aubergine #120b22, ultraviolet #a77aff, lilac #e9d6ff,
+ vivid magenta #e3a7ff and cold white #fffaff.
+ Layout: right half intentionally open for the character. Frosted task cards on
+ the left; each control receives a higher-contrast focus/selected treatment.
+*/
+:root{
+ --panel-ink:#120b23;
+ --panel-border:rgba(203,151,255,.64);
+ --panel-border-hi:#f5d9ff;
+ --panel-text:#fffaff;
+ --panel-muted:#d4c0e9;
+ --panel-accent:#d7a3ff;
+ --panel-glow:rgba(174,91,255,.31);
+ --panel-fill:linear-gradient(142deg,rgba(19,10,38,.94),rgba(28,13,51,.86));
+}
+#app{
+ background:#070411!important;
+}
+#bgVideo{
+ opacity:1!important;
+ filter:hue-rotate(-37deg) brightness(1.10) saturate(1.22) contrast(1.09)!important;
+ object-position:58% center!important;
+}
+#app::before{
+ z-index:1!important;
+ background:linear-gradient(90deg,
+ rgba(5,3,17,.72) 0%,
+ rgba(11,5,24,.58) 22%,
+ rgba(11,5,26,.31) 40%,
+ rgba(9,4,21,.07) 60%,
+ rgba(8,3,17,0) 83%)!important;
+}
+#app::after{opacity:.025!important}
+.scene::after,.scene-overlay{background:transparent!important}
+.hud-grid{opacity:.035!important}
+.scene .orbit-lines{opacity:.22!important}
+.topbar,.leftside,.footer{
+ background:rgba(12,6,27,.83)!important;
+ border-color:rgba(177,120,231,.49)!important;
+ -webkit-backdrop-filter:blur(12px)!important;
+ backdrop-filter:blur(12px)!important;
+ text-shadow:none!important;
+}
+.topbar{box-shadow:0 2px 20px #0006!important}
+.leftside{box-shadow:2px 0 20px #0004!important}
+.logo,.topstatus .status{color:#f5e9ff!important}
+.logo em{color:#dcafff!important}
+.logo small{color:#ba93e7!important}
+.top-center,.footer .hint{color:#beabd8!important}
+.topbar button,.status{
+ background:rgba(41,20,70,.83)!important;
+ border:1px solid rgba(198,150,255,.61)!important;
+ color:#f4e7ff!important;
+ border-radius:5px;
+ box-shadow:inset 0 1px #ffffff16!important;
+ text-shadow:none!important;
+}
+.topbar button:hover{background:rgba(105,55,161,.87)!important}
+.leftside button{
+ background:transparent!important;
+ border-radius:8px;
+ border:1px solid transparent!important;
+ text-shadow:none!important;
+ color:#baa5d7!important;
+}
+.leftside button:hover,.leftside button.active{
+ background:rgba(100,50,165,.60)!important;
+ border-color:rgba(225,173,255,.75)!important;
+ box-shadow:inset 0 0 18px #bc73ff20,0 0 12px #9e55e52a!important;
+ color:#fffaff!important;
+}
+.footer button{color:#cab8e0!important}
+.footer button.active{color:#f2daff!important;border-bottom-color:#deaeff!important}
+.eyebrow,.map-head small,.vaulthead small{color:#e1b9ff!important}
+.eyebrow::before{background:#ca8fff!important}
+.homecontent h1{color:#fffaff!important;text-shadow:0 4px 28px #05030ee6!important}
+.homecontent h1 span{color:#e7baff!important}
+.homecontent h2{color:#f9edff!important}
+.homecontent p{color:#e0d2ee!important;font-weight:500;text-shadow:0 2px 11px #05020df2!important}
+.hero-metrics div{border-color:#bb81f8!important}
+.hero-metrics b{color:#f8e9ff!important;text-shadow:0 0 12px #9a62ed80}
+.hero-metrics small{color:#cfb8e9!important}
+/* High-contrast interactive actions: preserve recognizable primary button. */
+.primary,
+.homecontent .primary,
+.scene-map .map-side .primary,
+.scene-vault .vault-panel .primary{
+ background:linear-gradient(110deg,#e3bcff,#a978f2)!important;
+ border:1px solid #f0d3ff!important;
+ border-radius:5px!important;
+ clip-path:none!important;
+ color:#241037!important;
+ box-shadow:0 4px 20px #b062ff42,inset 0 1px #fff9!important;
+ text-shadow:none!important;
+ font-weight:900!important;
+ opacity:1!important;
+}
+.primary:hover,
+.homecontent .primary:hover,
+.scene-map .map-side .primary:hover,
+.scene-vault .vault-panel .primary:hover{
+ background:linear-gradient(110deg,#ffe3ff,#cd9bff)!important;
+ border-color:#fff3ff!important;
+ box-shadow:0 0 23px #b77cff73!important;
+ transform:translateY(-1px);
+}
+.primary:disabled{opacity:.45!important}
+.scene-map .map-head,.scene-vault .vaulthead{z-index:12!important}
+.scene-map .map-head h2,.scene-vault .vaulthead h2{
+ text-shadow:0 4px 24px #03030de0;
+ color:#fdf3ff!important;
+}
+.scene-map .orbital-map{
+ inset:20% 52% 39% 4%!important;
+ z-index:9!important;
+ border:1px solid rgba(187,136,251,.30)!important;
+ border-radius:14px!important;
+ background:radial-gradient(ellipse at center,rgba(42,22,70,.30),rgba(11,6,24,.26))!important;
+ box-shadow:inset 0 0 30px #06030c6e!important;
+ overflow:visible!important;
+}
+/* Larger mission markers: 4 stations remain accurate on the original route. */
+.scene-map .map-node{
+ color:#f8dfff!important;
+ z-index:10!important;
+ filter:drop-shadow(0 2px 4px #07030cb3);
+}
+.scene-map .map-node::before{
+ background:rgba(51,22,85,.79)!important;
+ border:2px solid #d5a1ff!important;
+ box-shadow:0 0 22px #ba72fc3b!important;
+}
+.scene-map .map-node.active::before{
+ background:rgba(116,58,165,.90)!important;
+ border-color:#fff1ff!important;
+ box-shadow:0 0 24px #c98aff9c!important;
+}
+.scene-map .map-node .glyph{color:#fbeaff!important;text-shadow:0 0 12px #e8b2ffb3!important}
+.scene-map .map-node small{
+ color:#fff5ff!important;
+ font-weight:900!important;
+ text-shadow:0 2px 7px #000,0 0 6px #000!important;
+}
+.scene-map .mission-path .orbit-route-flow{
+ stroke:#ffc6ff!important;
+ stroke-width:3!important;
+}
+.scene-map .mission-path .orbit-route{stroke:#b898ef!important}
+.scene-map .mission-path .orbit-route-shadow{stroke:#a367fa!important}
+/* MISSION INFO — visible, not a fully transparent text overlay */
+.scene-map .map-side{
+ left:4.8%!important;right:auto!important;
+ top:64%!important;bottom:auto!important;
+ width:43.5%!important;
+ max-height:33%!important;
+ overflow-y:auto!important;
+ padding:14px 18px!important;
+ background:var(--panel-fill)!important;
+ border:1px solid var(--panel-border)!important;
+ border-left:4px solid #bd7cff!important;
+ border-radius:11px!important;
+ box-shadow:0 12px 34px #020108ae,inset 0 1px #ffffff18!important;
+ -webkit-backdrop-filter:blur(13px) saturate(135%)!important;
+ backdrop-filter:blur(13px) saturate(135%)!important;
+ text-shadow:none!important;
+}
+.scene-map .map-side::before{
+ border-color:#bb88ef66!important;
+ color:#e8ccff!important;
+}
+.scene-map .map-side .code{
+ border:1px solid rgba(210,156,255,.42)!important;
+ background:rgba(114,61,167,.29)!important;
+ color:#ebcfff!important;
+}
+.scene-map .map-side h3{
+ color:var(--panel-text)!important;
+ text-shadow:none!important;
+ font-size:clamp(19px,1.7vw,27px)!important;
+ margin:10px 0 7px!important;
+}
+.scene-map .map-side p{
+ color:#ecdef9!important;
+ font-size:clamp(11px,.95vw,13px)!important;
+ line-height:1.7!important;
+ font-weight:500!important;
+ text-shadow:none!important;
+}
+.scene-map .map-side .map-info{
+ color:#d9c6f0!important;
+ border-color:rgba(208,161,255,.37)!important;
+}
+.scene-map .map-side .primary{
+ min-height:38px!important;
+ width:100%!important;
+}
+/* Vault: 2 × 2 cards remain in a compact left-hand window. */
+.scene-vault .vault-layout{
+ inset:19% 51% 4% 4%!important;
+ width:auto!important;
+ display:flex!important;
+ flex-direction:column!important;
+ gap:12px!important;
+}
+.scene-vault .hex-list{
+ flex:0 0 51%!important;
+ min-height:0!important;
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-template-rows:repeat(2,minmax(0,1fr))!important;
+ gap:10px!important;
+}
+/* Card fill 87% opaque: separate foreground text from moving outlines. */
+.scene-vault .hex{
+ background:linear-gradient(145deg,rgba(30,15,57,.94),rgba(18,10,35,.90))!important;
+ border:1px solid rgba(207,161,253,.61)!important;
+ border-radius:11px!important;
+ box-shadow:0 7px 24px #0301099e,inset 0 1px #ffffff17!important;
+ -webkit-backdrop-filter:blur(9px)!important;
+ backdrop-filter:blur(9px)!important;
+ color:#fff5ff!important;
+ text-shadow:none!important;
+ overflow:hidden!important;
+ min-height:0!important;
+}
+.scene-vault .hex.active{
+ background:linear-gradient(145deg,rgba(92,42,146,.97),rgba(47,18,83,.95))!important;
+ border-color:#f0d0ff!important;
+ box-shadow:0 0 0 1px #e6b0ff79,0 8px 29px #b268ff66!important;
+ transform:translateY(-2px)!important;
+}
+.scene-vault .hex:hover{border-color:#f5dbff!important;box-shadow:0 9px 29px #a960ff60!important}
+.scene-vault .hex::before{
+ background:radial-gradient(circle,#9f5ff454,transparent 70%)!important;
+ border-color:#b982f8a6!important;
+ box-shadow:0 0 14px #b56eff2e!important;
+}
+.scene-vault .hex::after{border-color:#a46ae4a8!important}
+.scene-vault .hex .glyph{
+ color:#ffeaff!important;
+ font-weight:900!important;
+ text-shadow:0 0 13px #e0a4ff99!important;
+}
+.scene-vault .hex strong{
+ color:#fff9ff!important;
+ font-size:clamp(11px,1.1vw,15px)!important;
+ font-weight:900!important;
+ text-shadow:none!important;
+}
+.scene-vault .hex small{
+ color:#d9c6ef!important;
+ font-weight:700!important;
+ font-size:clamp(8px,.72vw,10px)!important;
+ text-shadow:none!important;
+}
+.scene-vault .vault-panel{
+ flex:1 1 auto!important;
+ min-height:0!important;
+ max-height:none!important;
+ padding:14px 18px!important;
+ border:1px solid var(--panel-border)!important;
+ border-left:4px solid #bd7cff!important;
+ border-radius:11px!important;
+ background:var(--panel-fill)!important;
+ box-shadow:0 12px 34px #020108aa,inset 0 1px #ffffff19!important;
+ -webkit-backdrop-filter:blur(14px) saturate(135%)!important;
+ backdrop-filter:blur(14px) saturate(135%)!important;
+ overflow-y:auto!important;
+}
+.scene-vault .vault-panel small{color:#e9c4ff!important;text-shadow:none!important}
+.scene-vault .vault-panel h3{
+ color:#fff8ff!important;
+ font-size:clamp(17px,1.6vw,24px)!important;
+ margin:8px 0 6px!important;
+ text-shadow:none!important;
+}
+.scene-vault .vault-panel p{
+ color:#eadcf7!important;
+ font-weight:500!important;
+ font-size:clamp(11px,.92vw,13px)!important;
+ line-height:1.6!important;
+ text-shadow:none!important;
+}
+.scene-vault .vault-panel .line{background:#c88bff5e!important;margin:8px 0!important}
+.scene-vault .vault-panel .stats{
+ color:#ddc5f2!important;
+ font-weight:600!important;
+ line-height:1.6!important;
+}
+.scene-vault .vault-panel .primary{min-height:39px!important}
+.modal{
+ background:rgba(16,7,33,.97)!important;
+ border:1px solid #d9a7ff!important;
+ box-shadow:0 30px 90px #000e!important;
+ -webkit-backdrop-filter:blur(17px)!important;
+ backdrop-filter:blur(17px)!important;
+}
+.overlay{background:rgba(6,2,15,.70)!important}
+.modal textarea{
+ background:rgba(8,3,23,.9)!important;
+ border:1px solid #ad78e0!important;
+ color:#fff6ff!important;
+}
+.modal .actions button{
+ background:#ad7bdf!important;
+ border:1px solid #e4bfff!important;
+ color:#1c0d30!important;
+ font-weight:900!important;
+ text-shadow:none!important;
+}
+.modal .actions button.secondary{
+ background:rgba(43,22,74,.94)!important;
+ color:#fff7ff!important;
+}
+.toast{
+ background:rgba(37,15,67,.97)!important;
+ color:#fffaff!important;
+ box-shadow:0 12px 28px #0009!important;
+}
+@media(max-width:1100px) and (min-width:721px){
+ .scene-map .map-side{width:45%!important;top:64%!important}
+ .scene-map .orbital-map{right:51%!important}
+ .scene-vault .vault-layout{right:50%!important}
+ .scene-vault .hex-list{gap:7px!important}
+ .scene-vault .vault-panel{padding:10px 13px!important}
+}
+@media(max-height:680px) and (min-width:721px){
+ .scene-map .map-side{top:62%!important;max-height:36%!important;padding:9px 13px!important}
+ .scene-map .map-side h3{font-size:19px!important;margin:4px 0!important}
+ .scene-map .map-side p{font-size:11px!important;line-height:1.45!important}
+ .scene-map .map-side .map-info{margin:3px 0!important;padding:4px 0!important}
+ .scene-vault .vault-layout{inset:18% 52% 3% 4%!important;gap:7px!important}
+ .scene-vault .hex-list{flex-basis:49%!important}
+ .scene-vault .vault-panel{padding:8px 12px!important}
+ .scene-vault .vault-panel h3{font-size:17px!important;margin:3px 0!important}
+ .scene-vault .vault-panel p{font-size:10px!important;line-height:1.4!important}
+}
+@media(max-width:720px){
+ #bgVideo{
+  opacity:.88!important;
+  filter:hue-rotate(-37deg) brightness(1.05) saturate(1.18) contrast(1.08)!important;
+  object-position:63% center!important;
+ }
+ #app::before{
+  background:linear-gradient(180deg,rgba(7,3,20,.43),rgba(7,3,19,.17) 39%,rgba(6,2,17,.24) 65%,rgba(6,2,17,.49))!important;
+ }
+ .topbar,.leftside,.footer{background:rgba(13,7,29,.87)!important}
+ .scene-map .orbital-map{
+  inset:15% 4% 42% 2%!important;
+  border-radius:9px!important;
+ }
+ .scene-map .map-side{
+  top:auto!important;bottom:1.8%!important;
+  left:4%!important;right:4%!important;width:auto!important;
+  max-height:36%!important;
+  padding:10px 12px!important;
+ }
+ .scene-map .map-side h3{font-size:16px!important;margin:4px 0!important}
+ .scene-map .map-side p{font-size:10px!important;line-height:1.4!important;margin:5px 0!important}
+ .scene-map .map-side .map-info{margin:4px 0!important;padding:4px 0!important}
+ .scene-map .map-side .primary{padding:8px!important;min-height:33px!important}
+ .scene-vault .vault-layout{
+  inset:15% 4% 2% 4%!important;
+  gap:8px!important;
+ }
+ .scene-vault .hex-list{flex-basis:53%!important;gap:7px!important}
+ .scene-vault .hex{padding:7px 4px!important}
+ .scene-vault .hex strong{font-size:10px!important;line-height:1.32!important}
+ .scene-vault .hex small{font-size:8px!important;line-height:1.3!important}
+ .scene-vault .vault-panel{padding:10px 12px!important}
+ .scene-vault .vault-panel h3{font-size:16px!important;margin:4px 0!important}
+ .scene-vault .vault-panel p{font-size:10px!important;line-height:1.4!important;margin:4px 0!important}
+ .scene-vault .vault-panel .stats{font-size:9px!important}
+ .scene-vault .vault-panel .primary{min-height:34px!important;padding:8px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .scene-vault .hex,.primary{transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <video id="bgVideo" autoplay muted loop playsinline webkit-playsinline preload="auto" poster="">
+    <source src="./assets/abyss-neon-contour-loop.mp4" type="video/mp4">
+  </video>
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="hud-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="logo">ABYSS <em>06</em><small>ORBITAL TRAINING COMMAND</small></div>
+    <div class="top-center">MISSION NETWORK / SIGNAL STABLE / LOCAL DEMO</div>
+    <div class="topstatus"><span class="status" id="xpTop">✦ 120 XP</span><button id="motion">Ⅱ 动效</button><button id="home">返回指挥中心 ↗</button></div>
+  </header>
+
+  <nav class="leftside" aria-label="训练舱导航">
+    <button id="navHome" class="active" title="太空总览"><b>◎</b><small>总览</small></button>
+    <button id="navMap" title="任务星图"><b>⌘</b><small>任务</small></button>
+    <button id="navVault" title="训练舱"><b>⬡</b><small>训练舱</small></button>
+    <span class="vertical">ABYSS / DEEP SPACE / 06</span>
+  </nav>
+
+  <section class="scene scene-home active" id="sceneHome">
+    <div class="scene-overlay"></div>
+    <div class="orbit-lines" aria-hidden="true">
+      <svg viewBox="0 0 1200 720" preserveAspectRatio="none">
+        <ellipse class="soft" cx="860" cy="320" rx="275" ry="175"/>
+        <ellipse class="strong" cx="860" cy="320" rx="195" ry="120"/>
+        <circle class="soft" cx="860" cy="320" r="88"/>
+        <circle class="strong" cx="860" cy="320" r="54"/>
+        <path class="strong" d="M560,560 C700,500 760,470 915,448"/>
+        <path d="M660,178 C772,110 912,118 1030,210"/>
+        <line x1="860" y1="145" x2="860" y2="495"/>
+        <line x1="685" y1="320" x2="1035" y2="320"/>
+        <polyline class="strong" points="760,515 810,458 860,320 930,205 1000,160"/>
+      </svg>
+    </div>
+    <div class="homecontent">
+      <div class="eyebrow">CHAPTER 06 / MISSION UPLINK</div>
+      <h1>TRAINING<span>ORBIT.</span></h1>
+      <h2>Agent 面试专项训练 · TRAINING PROGRAM</h2>
+      <p>沿着自定义星轨选择四项基础修炼，进入未来训练舱查看已兑换的专项任务。完成练习，留下属于你的成长轨迹。</p>
+      <button id="start" class="primary">查看训练任务 ↗</button>
+      <div class="hero-metrics">
+        <div><b id="homeDone">00</b><small>CORE COMPLETE</small></div>
+        <div><b id="homeOrders">00</b><small>TRAINING ORDERS</small></div>
+        <div><b id="homeXp">000</b><small>EXPERIENCE</small></div>
+      </div>
+    </div>
+    <div class="gyro-wrap" aria-hidden="true">
+      <div class="gyro"><div class="gyro-line"></div></div>
+      <div class="gyro-cross">⌖</div>
+      <div class="gyro-label">ORBIT / STABLE · 06</div>
+    </div>
+  </section>
+
+  <section class="scene scene-map" id="sceneMap">
+    <div class="scene-overlay"></div>
+    <div class="orbit-lines" aria-hidden="true">
+      <svg viewBox="0 0 1200 720" preserveAspectRatio="none">
+        <circle class="soft" cx="460" cy="335" r="228"/>
+        <circle class="soft" cx="460" cy="335" r="158"/>
+        <circle cx="460" cy="335" r="88"/>
+        <path class="strong" d="M118,490 L332,374 L548,248 L835,325"/>
+        <path class="soft" d="M118,490 L332,374 L548,248 L835,325"/>
+        <line x1="548" y1="248" x2="548" y2="126"/>
+        <line x1="332" y1="374" x2="332" y2="492"/>
+        <line x1="835" y1="325" x2="946" y2="245"/>
+      </svg>
+    </div>
+    <div class="map-head"><small>CHAPTER 06 / ORBITAL MISSION NETWORK</small><h2>面试训练任务清单.</h2></div>
+    <div class="orbital-map" id="orbitalMap">
+      <svg class="mission-path" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="orbit-route-color" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#49a6f2"/>
+            <stop offset="52%" stop-color="#81edff"/>
+            <stop offset="100%" stop-color="#9ce5ff"/>
+          </linearGradient>
+          <filter id="orbit-point-glow" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="4"/>
+          </filter>
+        </defs>
+        <!-- Map coordinates match the four interactive HTML waypoints. -->
+        <g class="orbit-geometry">
+          <ellipse cx="500" cy="300" rx="458" ry="248" class="orbit-guide"/>
+          <ellipse cx="500" cy="300" rx="365" ry="183" class="orbit-guide orbit-dim"/>
+          <ellipse cx="500" cy="300" rx="251" ry="122" class="orbit-guide orbit-dim"/>
+          <path d="M48 300 H952 M500 45 V555" class="orbit-axis"/>
+          <path d="M100 480 L900 120 M100 120 L900 480" class="orbit-axis orbit-diagonal"/>
+          <g class="orbit-markers">
+            <circle cx="500" cy="300" r="9"/>
+            <circle cx="500" cy="300" r="3" class="orbit-core"/>
+            <path d="M500 278 V263 M500 322 V337 M478 300 H463 M522 300 H537"/>
+          </g>
+        </g>
+        <!-- Single measured, continuous flight path: no fat ribbon or opaque layer. -->
+        <path class="orbit-route-shadow" d="M150 384 C240 384 268 198 380 198 S532 384 620 384 S752 198 850 198"/>
+        <path class="orbit-route" d="M150 384 C240 384 268 198 380 198 S532 384 620 384 S752 198 850 198"/>
+        <path class="orbit-route-flow" d="M150 384 C240 384 268 198 380 198 S532 384 620 384 S752 198 850 198"/>
+        <g class="orbit-stations">
+          <circle cx="150" cy="384" r="21"/><circle cx="380" cy="198" r="21"/>
+          <circle cx="620" cy="384" r="21"/><circle cx="850" cy="198" r="21"/>
+        </g>
+      </svg>
+    </div>
+    <aside class="map-side">
+      <div class="code" id="mapCode">MISSION / 01 · RECALL</div>
+      <h3 id="mapTitle">技术知识复盘</h3>
+      <p id="mapDesc">梳理已遇到的知识点，检查技术回答是否遗漏了核心条件。</p>
+      <div class="map-info" id="mapInfo">LOCAL CORE TASK · PENDING</div>
+      <button id="mapOpen" class="primary">进入当前训练 ↗</button>
+    </aside>
+    <div class="map-legend">MISSION PATH 01—04 · 点击节点选择任务 · 双击进入训练</div>
+  </section>
+
+  <section class="scene scene-vault" id="sceneVault">
+    <div class="scene-overlay"></div>
+    <div class="orbit-lines" aria-hidden="true">
+      <svg viewBox="0 0 1200 720" preserveAspectRatio="none">
+        <path class="soft" d="M210,185 H990"/>
+        <path class="soft" d="M210,355 H990"/>
+        <path class="soft" d="M210,525 H990"/>
+        <path class="soft" d="M240,155 L1050,585"/>
+        <path class="soft" d="M240,585 L1050,155"/>
+        <circle class="strong" cx="845" cy="360" r="148"/>
+        <circle cx="845" cy="360" r="96"/>
+      </svg>
+    </div>
+    <div class="vaulthead"><small>CHAPTER 06 / HEXAGONAL TRAINING CHAMBER</small><h2>专项训练计划.</h2></div>
+    <div class="vault-layout">
+      <div class="hex-list" id="hexList"></div>
+      <div class="vault-panel">
+        <small id="vaultLabel">TRAINING PROTOCOL / 01</small>
+        <h3 id="vaultTitle">Java 并发强化训练</h3>
+        <p id="vaultDesc">兑换后解锁专项训练，提交完整回答即可记录本地完成。</p>
+        <div class="line"></div>
+        <div class="stats" id="vaultStatus">LOCKED / 尚未兑换 · 前往奖励中心解锁</div>
+        <button id="vaultOpen" class="primary">查看训练详情 ↗</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <button id="footHome" class="active">00 / 总览</button>
+    <button id="footMap">01 / 任务</button>
+    <button id="footVault">02 / 专项</button>
+    <span class="grow"></span>
+    <span class="hint">ABYSS · TRAIN · REVIEW · EVOLVE</span>
+  </footer>
+
+  <div class="overlay" id="overlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header"><span class="modal-tag" id="modalTag">ABYSS / TRAINING</span><button id="close" aria-label="关闭">×</button></div>
+      <h2 id="modalTitle"></h2>
+      <p id="modalDescription"></p>
+      <div class="status" id="modalStatus"></div>
+      <div id="modalSteps"></div>
+      <div id="answerArea" hidden><label for="answer">训练回答 · 至少 20 字</label><textarea id="answer" maxlength="12000" placeholder="请结合真实项目或技术经验，完整记录自己的思路……"></textarea></div>
+      <div class="actions" id="modalActions"></div>
+      <div class="modal-note">这是 ABYSS 本地演示训练，不会自动给予真实 AI 分数。专项任务完成可记入 +20 XP，本地状态保存在浏览器中。</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const MAIN='abyss-p3-inspired-demo-v1',ARENA='abyss-arena-design-v1';
+const reduce=matchMedia('(prefers-reduced-motion:reduce)');
+const prefersReduced = ()=>reduce.matches;
+const core=[
+ {id:'recall',name:'技术知识复盘',label:'RECALL',glyph:'⌘',description:'梳理已遇到的知识点，检查技术回答是否遗漏了核心条件。',guide:'总结本场知识点与回答遗漏。'},
+ {id:'speak',name:'表达结构练习',label:'STRUCTURE',glyph:'✧',description:'使用背景—原理—示例—总结的顺序，训练清晰、准确的技术表达。',guide:'尝试背景—原理—示例—总结。'},
+ {id:'design',name:'系统设计挑战',label:'ARCHITECT',glyph:'⬡',description:'结合真实需求讨论系统边界、架构选择、性能与成本取舍。',guide:'用实例讨论方案、取舍与边界。'},
+ {id:'iterate',name:'重复训练',label:'ITERATE',glyph:'↻',description:'减少提示，比较本轮与上一轮的完整性、清晰度和结构。',guide:'下一次减少提示并比较表达。'}
+];
+const extras=[
+ {id:'concurrent',name:'Java 并发强化训练',glyph:'⌘',question:'库存扣减中如何用事务、并发控制和幂等处理防止超卖？',hint:'讨论原子更新、隔离级别、乐观锁及幂等键。'},
+ {id:'frontend',name:'Web 工程化专项',glyph:'</>',question:'大型 React 项目首屏加载缓慢，如何按指标、资源、运行时优化？',hint:'可考虑构建产物、代码拆分、缓存和长任务。'},
+ {id:'project',name:'项目表达专项',glyph:'◈',question:'以 STAR 结构讲述一次真实的技术难题及决策理由。',hint:'说明背景、行动、结果及可验证数据。'},
+ {id:'pressure',name:'高压面试训练',glyph:'⚡',question:'面试官质疑方案成本过高时，如何解释取舍与验证方式？',hint:'先界定约束，再比较复杂度、风险和收益。'}
+];
+let main={},arena={},view='Home',coreIndex=0,vaultIndex=0,animated=!prefersReduced();
+const positions=[[15,64],[38,33],[62,64],[85,33]];
+function safeRead(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch{return {}}}
+function safeSave(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
+function normalize(){
+ if(!main||typeof main!=='object')main={};
+ if(!main.tasks||typeof main.tasks!=='object')main.tasks={};
+ if(!Array.isArray(main.history))main.history=[];
+ if(!arena||typeof arena!=='object')arena={};
+ if(!Array.isArray(arena.orders))arena.orders=[];
+ arena.xp=Number(arena.xp)||0;
+}
+function notify(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.classList.remove('show'),2800)}
+function navigate(target){
+ window.dispatchEvent(new CustomEvent('abyss:tasks-navigate',{detail:{target}}));
+ try{if(window.parent!==window&&typeof window.parent.show==='function')window.parent.show(target)}catch{}
+}
+function orderFor(id){return arena.orders.filter(o=>o&&o.item===id)}
+function specialOrders(){return arena.orders.filter(o=>o&&extras.some(e=>e.id===o.item))}
+function completed(){return core.filter((_,i)=>!!main.tasks[i]).length}
+function setView(name){
+ if(!['Home','Map','Vault'].includes(name))return;
+ view=name;
+ for(const k of ['Home','Map','Vault']){
+   $('scene'+k).classList.toggle('active',k===view);
+   $('nav'+k).classList.toggle('active',k===view);
+   $('foot'+k).classList.toggle('active',k===view);
+ }
+ update();
+}
+function update(){
+ normalize();
+ $('xpTop').textContent='✦ '+arena.xp+' XP';
+ $('homeDone').textContent=String(completed()).padStart(2,'0')+'/04';
+ $('homeOrders').textContent=String(specialOrders().length).padStart(2,'0');
+ $('homeXp').textContent=String(arena.xp).padStart(3,'0');
+ drawMap();drawVault();
+}
+function drawMap(){
+ const container=$('orbitalMap');
+ container.querySelectorAll('.map-node').forEach(e=>e.remove());
+ core.forEach((r,i)=>{
+   const b=document.createElement('button');b.type='button';
+   b.className='map-node'+(i===coreIndex?' active':'')+(main.tasks[i]?' done':'');
+   b.style.left=positions[i][0]+'%';b.style.top=positions[i][1]+'%';
+   const glyph=document.createElement('span');glyph.className='glyph';glyph.textContent=r.glyph;
+   const label=document.createElement('small');label.textContent='0'+(i+1)+' / '+r.label;
+   b.append(glyph,label);b.setAttribute('aria-label',r.name);
+   b.addEventListener('click',()=>{coreIndex=i;drawMap()});
+   b.addEventListener('dblclick',()=>openCore(i));
+   container.append(b);
+ });
+ const item=core[coreIndex];
+ $('mapCode').textContent='MISSION / 0'+(coreIndex+1)+' · '+item.label;
+ $('mapTitle').textContent=item.name;
+ $('mapDesc').textContent=item.description;
+ $('mapInfo').textContent='LOCAL CORE TASK · '+(main.tasks[coreIndex]?'COMPLETED':'PENDING')+' / '+completed()+' OF 4';
+}
+function drawVault(){
+ const container=$('hexList');container.replaceChildren();
+ extras.forEach((r,i)=>{
+   const orders=orderFor(r.id),done=orders.filter(o=>o.done).length;
+   const b=document.createElement('button');b.type='button';b.className='hex'+(i===vaultIndex?' active':'')+(done?' done':'');
+   const icon=document.createElement('span');icon.className='glyph';icon.textContent=r.glyph;
+   const name=document.createElement('strong');name.textContent=r.name;
+   const tag=document.createElement('small');tag.textContent=orders.length?('OWNED '+orders.length+' / DONE '+done):'LOCKED / REWARD SHOP';
+   b.append(icon,name,tag);
+   b.addEventListener('click',()=>{vaultIndex=i;drawVault()});
+   b.addEventListener('dblclick',()=>openExtra(r.id));
+   container.append(b);
+ });
+ const r=extras[vaultIndex],orders=orderFor(r.id);
+ $('vaultLabel').textContent='TRAINING VAULT / 0'+(vaultIndex+1);
+ $('vaultTitle').textContent=r.name;
+ $('vaultDesc').textContent=r.question;
+ $('vaultStatus').textContent=orders.length?'已兑换 '+orders.length+' 份 · 已完成 '+orders.filter(o=>o.done).length+' 份':'LOCKED / 尚未兑换 · 需要奖励中心解锁';
+ $('vaultOpen').textContent=orders.length?'进入专项训练 ↗':'前往奖励中心解锁 ↗';
+}
+function button(label,handler,secondary=false){
+ const el=document.createElement('button');el.type='button';el.textContent=label;
+ if(secondary)el.className='secondary';el.addEventListener('click',handler);$('modalActions').append(el);
+}
+function modalBase(tag,title,description,status){
+ $('overlay').classList.add('open');
+ $('modalTag').textContent=tag;$('modalTitle').textContent=title;$('modalDescription').textContent=description;
+ $('modalStatus').textContent=status;$('modalSteps').replaceChildren();$('modalActions').replaceChildren();
+ $('answerArea').hidden=true;$('answer').value='';
+}
+function closeModal(){$('overlay').classList.remove('open')}
+function openCore(i){
+ const item=core[i];
+ modalBase('CORE TRAINING / MISSION 0'+(i+1),item.name,item.description,main.tasks[i]?'✓ 已记录本地完成':'○ 未标记完成');
+ const p=document.createElement('p');p.textContent='训练建议：'+item.guide+' 这项基础训练由你手动标记，不产生金币或 XP 奖励。';
+ $('modalSteps').append(p);
+ button(main.tasks[i]?'取消完成标记':'✓ 标记本地完成',()=>{
+    main.tasks[i]=!main.tasks[i];
+    const saved=safeSave(MAIN,main);update();openCore(i);
+    notify(saved?'基础任务状态已更新':'修改未能保存，请检查浏览器存储权限');
+ });
+ button('进入模拟面试 ↗',()=>{closeModal();navigate('roles')},true);
+ if(specialOrders().length)button('查看已兑换专项',()=>{closeModal();setView('Vault')},true);
+}
+function openExtra(id){
+ const item=extras.find(x=>x.id===id);if(!item)return;
+ const orders=orderFor(id),pending=orders.find(o=>!o.done);
+ if(!orders.length){
+   modalBase('REWARD SHOP / LOCKED',item.name,item.question,'尚未兑换 · 请前往 08 奖励中心');
+   const p=document.createElement('p');p.textContent='在奖励中心花费金币兑换后，该专项训练会出现在此处。';$('modalSteps').append(p);
+   button('前往奖励中心 ↗',()=>{closeModal();navigate('rewards')});
+   return;
+ }
+ const o=pending||orders[0];
+ modalBase('UNLOCKED TRAINING / '+id.toUpperCase(),item.name,item.question,pending?'待提交 · 至少 20 字':'✓ 已完成 · 可回看回答');
+ const hint=document.createElement('p');hint.textContent='思路提示：'+item.hint;$('modalSteps').append(hint);
+ if(pending){
+   $('answerArea').hidden=false;
+   button('提交训练答案 · +20 XP',()=>{
+     const answer=$('answer').value.trim();
+     if(answer.length<20){notify('请至少填写 20 字的训练回答');return}
+     // Re-read current state to avoid submitting an already completed item.
+     const latest=safeRead(ARENA);if(latest&&typeof latest==='object'&&Array.isArray(latest.orders))arena=latest;
+     normalize();
+     const target=arena.orders.find(x=>String(x.id)===String(o.id)&&x.item===id);
+     if(!target||target.done){notify('该训练已经完成，未重复发放 XP');closeModal();update();return}
+     target.done=true;target.answer=answer;target.finish=Date.now();
+     arena.xp=(Number(arena.xp)||0)+20;
+     if(!safeSave(ARENA,arena)){
+       // Do not advertise a successful award when storage fails.
+       arena=safeRead(ARENA);notify('存储失败，任务完成状态没有持久化');return;
+     }
+     update();openExtra(id);notify('专项训练已保存 · 演示 +20 XP');
+     window.dispatchEvent(new CustomEvent('abyss:tasks-completed',{detail:{orderId:target.id,item:id,xpDelta:20}}));
+   });
+ }else{
+   const p=document.createElement('p');p.textContent='已提交回答：'+String(o.answer||'未保存');p.style.whiteSpace='pre-wrap';$('modalSteps').append(p);
+   button('返回训练舱',closeModal,true);
+ }
+}
+$('start').addEventListener('click',()=>setView('Map'));
+$('navHome').addEventListener('click',()=>setView('Home'));
+$('navMap').addEventListener('click',()=>setView('Map'));
+$('navVault').addEventListener('click',()=>setView('Vault'));
+$('footHome').addEventListener('click',()=>setView('Home'));
+$('footMap').addEventListener('click',()=>setView('Map'));
+$('footVault').addEventListener('click',()=>setView('Vault'));
+$('mapOpen').addEventListener('click',()=>openCore(coreIndex));
+$('vaultOpen').addEventListener('click',()=>openExtra(extras[vaultIndex].id));
+$('home').addEventListener('click',()=>navigate('home'));
+$('close').addEventListener('click',closeModal);
+$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if($('overlay').classList.contains('open'))closeModal();else navigate('home');return}
+ if($('overlay').classList.contains('open')||['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowDown'){
+  e.preventDefault();if(view==='Map')coreIndex=(coreIndex+1)%4;else if(view==='Vault')vaultIndex=(vaultIndex+1)%4;update();
+ }
+ if(e.key==='ArrowLeft'||e.key==='ArrowUp'){
+  e.preventDefault();if(view==='Map')coreIndex=(coreIndex+3)%4;else if(view==='Vault')vaultIndex=(vaultIndex+3)%4;update();
+ }
+ if(e.key==='Enter'&&document.activeElement===document.body){
+  if(view==='Map')openCore(coreIndex);else if(view==='Vault')openExtra(extras[vaultIndex].id);else setView('Map');
+ }
+});
+let wheelTime=0;
+$('app').addEventListener('wheel',e=>{
+ if($('overlay').classList.contains('open')||e.ctrlKey)return;
+ e.preventDefault();if(view==='Home'){setView('Map');return}
+ const t=performance.now();if(t-wheelTime<450||Math.abs(e.deltaY)<14)return;wheelTime=t;
+ if(view==='Map')coreIndex=(coreIndex+(e.deltaY>0?1:3))%4;
+ if(view==='Vault')vaultIndex=(vaultIndex+(e.deltaY>0?1:3))%4;
+ update();
+},{passive:false});
+window.renderAbyssTasks=payload=>{
+ if(payload?.main||payload?.arena){main=payload.main||safeRead(MAIN);arena=payload.arena||safeRead(ARENA)}
+ else if(payload?.orders){arena=payload;main=safeRead(MAIN)}
+ else{main=payload||safeRead(MAIN);arena=safeRead(ARENA)}
+ normalize();update();
+};
+window.addEventListener('storage',e=>{
+ if(e.key===MAIN||e.key===ARENA){main=safeRead(MAIN);arena=safeRead(ARENA);update()}
+});
+window.addEventListener('message',e=>{
+ if(e.origin===location.origin&&e.data?.type==='ABYSS_TASKS_DATA')window.renderAbyssTasks(e.data.payload);
+});
+const canvas=$('stars'),ctx=canvas.getContext('2d');
+let stars=[],W=0,H=0,D=1,raf=0,last=0;
+function rand(i,k){return ((Math.sin(i*127.1+k*311.7)*43758.5453)%1+1)%1}
+function resize(){
+ W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);
+ canvas.width=W*D;canvas.height=H*D;ctx.setTransform(D,0,0,D,0,0);
+ stars=Array.from({length:Math.min(95,Math.max(35,Math.round(W*H/14000)))},(_,i)=>({x:rand(i,1)*W,y:rand(i,2)*H,r:.4+rand(i,3)*1.4,v:5+rand(i,4)*9,phase:i*.7}));
+}
+function paint(t){
+ const dt=Math.min((t-last)/1000||0,.05);last=t;ctx.clearRect(0,0,W,H);
+ stars.forEach(p=>{ctx.globalAlpha=.15+.5*(.5+.5*Math.sin(t*.001+p.phase));ctx.fillStyle='#bcffff';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();if(animated&&!prefersReduced()){p.y-=p.v*dt;if(p.y<0)p.y=H}});
+ ctx.globalAlpha=1;if(animated&&!prefersReduced())raf=requestAnimationFrame(paint);
+}
+function reset(){cancelAnimationFrame(raf);resize();last=0;paint(0)}
+$('motion').addEventListener('click',()=>{animated=!animated;$('motion').textContent=animated?'Ⅱ 动效':'▶ 动效';document.querySelectorAll('.gyro,.gyro-line').forEach(el=>el.style.animationPlayState=animated?'running':'paused');reset()});
+window.addEventListener('resize',reset);
+
+const bgVideo=$('bgVideo');
+function tryPlayBg(){ if(!bgVideo) return; const p=bgVideo.play(); if(p&&typeof p.catch==='function'){p.catch(()=>{});} }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tryPlayBg(); });
+window.addEventListener('pointerdown',tryPlayBg,{once:true});
+
+main=safeRead(MAIN);arena=safeRead(ARENA);normalize();update();reset();tryPlayBg();
+})();
+</script>
+<script src="./page-actions.js"></script></body>
+</html>

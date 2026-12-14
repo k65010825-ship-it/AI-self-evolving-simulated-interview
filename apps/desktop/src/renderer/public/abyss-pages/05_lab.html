@@ -1,0 +1,532 @@
+﻿<!doctype html>
+<!--
+ABYSS 05 — Evolution Laboratory / MONOLITH GARDEN
+Reference video: pastel cosmic planet opening, hand-painted illustration, playful alien worlds,
+tall lavender/cyan monolith, tiny traveler, scene chapter progression, tactile interaction.
+Setting: a little explorer visits the laboratory's five surreal worlds around dusk.
+Palette: plum #422e68, mint #8bedce, orchid #b29cf5, rose #b9679d,
+butter #fff3ac, midnight #30294d, soft-cloud #faf6f2, aqua #7ed8dc.
+Layering: space gradients, orbital starfield, distant planets, terrain, local props, shadow,
+character, monolith, hairline HUD and foreground particles.
+Contact: explorer feet at same soil elevation as obelisk, with grounding shadows.
+No fake backend capabilities; reflection/draft/evaluation/publish remain truthful local demo state.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABYSS · 进化实验室</title>
+<style>
+:root{--dark:#31294e;--white:#f9f4ed;--mint:#8ce6d5;--violet:#b9adf5;--pink:#c76aa8;--butter:#fff3ae;--ink:#302640;--soft:#e9e6df}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--dark)}
+body{font-family:"Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--white)}
+button{font:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #fff3ad;outline-offset:5px}
+button:disabled{opacity:.48;cursor:not-allowed}
+#app{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate}
+#stars{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.track{position:absolute;inset:0;display:flex;width:100%;height:100%;transition:transform 950ms cubic-bezier(.78,.05,.13,1);will-change:transform}
+.world{flex:none;width:100%;height:100%;overflow:hidden;position:relative;isolation:isolate}
+.world:before{content:"";position:absolute;inset:0;background:var(--world-bg);z-index:-2}
+.world:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 60% 35%,transparent 30%,#221d3d16 75%,#20162d33)}
+.world-0{--world-bg:linear-gradient(155deg,#9eafa7 0%,#9dbea9 38%,#d1c9a7 100%);--scene-ink:#242747}
+.world-1{--world-bg:linear-gradient(155deg,#9983a9 0%,#a78fa9 38%,#77799e 100%);--scene-ink:#382c52}
+.world-2{--world-bg:linear-gradient(145deg,#a65791,#aa6295 50%,#ce8b9a 100%);--scene-ink:#48284f}
+.world-3{--world-bg:linear-gradient(145deg,#94e5d1,#a1e9d3 48%,#8ac6d4 100%);--scene-ink:#2b4660}
+.world-4{--world-bg:linear-gradient(150deg,#a6a7ed 0%,#99aff3 53%,#c3b4e2 100%);--scene-ink:#414276}
+.paper-grain{position:absolute;inset:0;z-index:80;pointer-events:none;opacity:.19;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.27'/%3E%3C/svg%3E")}
+.nav{position:absolute;left:clamp(22px,4.4vw,75px);right:clamp(22px,4.4vw,75px);top:27px;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:25px;pointer-events:none}
+.nav>*{pointer-events:auto}
+.brand{font-weight:900;display:flex;align-items:center;gap:12px;color:#faf7ec;font-size:13px;letter-spacing:.2em;text-shadow:0 1px 6px #3b315044}
+.brand .gem{width:28px;height:30px;transform:rotate(-17deg);border-radius:9px 14px 8px 12px;background:linear-gradient(155deg,#dafa88,#a9c64e 55%,#6c8d39);box-shadow:inset -4px -3px 0 #566c4860,0 2px 3px #3f344a6b;border:1px solid #eef8ab;display:grid;place-items:center;color:#fbffba;font-size:15px}
+.brand small{font:10px Georgia,serif;letter-spacing:.23em;margin-left:8px;color:#f6f5db}
+.nav-center{font:10px Georgia,serif;letter-spacing:.3em;color:#fcf6e2}
+.nav-actions{display:flex;gap:14px;align-items:center}
+.navbtn{background:transparent;border:0;border-bottom:1px solid #ffffffb0;color:white;padding:9px 2px;font-size:10px;letter-spacing:.18em}
+.navbtn:hover{color:var(--butter);border-color:var(--butter)}
+.sound{background:none;border:1px solid #fff9;color:white;width:32px;height:32px;border-radius:50%;font-size:14px}
+.scene-graphic{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.scene-graphic .slow{animation:drift 12s ease-in-out infinite alternate;transform-origin:center}
+.scene-graphic .slow-2{animation:drift 17s ease-in-out infinite alternate-reverse}
+.scene-graphic .orbital{animation:revolve 65s linear infinite;transform-origin:640px 350px}
+.scene-graphic .twirl{animation:revolve 40s linear infinite;transform-origin:center}
+@keyframes drift{to{translate:18px -21px;rotate:1.1deg}}
+@keyframes revolve{to{transform:rotate(360deg)}}
+.scene-graphic .ink{stroke:#3d3752;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.scene-graphic .thin{stroke:#3a3450;stroke-width:1;opacity:.52;fill:none}
+.scene-graphic .stipple{fill:#443854;opacity:.35}
+.scene-graphic .glow{filter:drop-shadow(0 0 14px #fff9)}
+.scene-graphic .shimmer{animation:shimmer 3s ease-in-out infinite alternate}
+@keyframes shimmer{to{opacity:.45;filter:drop-shadow(0 0 10px #fff)}}
+.hero-copy{position:absolute;z-index:13;left:clamp(25px,8vw,125px);top:23%;max-width:520px}
+.eyebrow{font-size:10px;letter-spacing:.23em;font-weight:800;color:#fff5b8;text-shadow:0 1px 8px #30234455}
+.big{margin:23px 0 16px;font:900 clamp(58px,10vw,160px)/.87 Impact,"Arial Black",sans-serif;letter-spacing:-.055em;color:#fff0b0;text-shadow:5px 7px 0 #6b4e7b47,0 2px 12px #3c30564d}
+.big span{display:block}
+.title-cn{font:900 clamp(24px,3.7vw,56px)/1.3 "Microsoft YaHei",sans-serif;letter-spacing:.12em;margin:0 0 24px;color:#fff9e9;text-shadow:0 3px 12px #4939595c}
+.description{max-width:455px;font-size:13px;line-height:2.1;letter-spacing:.13em;color:#fff9f0;text-shadow:0 2px 9px #36304b8c}
+.pill-button{display:inline-flex;align-items:center;gap:18px;background:#fff6c1;color:#48305e;border:0;border-radius:100px;padding:15px 23px;font-size:11px;font-weight:800;letter-spacing:.1em;box-shadow:0 10px 28px #44365c36;transition:transform .25s}
+.pill-button:hover{transform:translateY(-4px) scale(1.025)}
+.pill-button .arrow{font-size:21px}
+.micro{font:10px Georgia,serif;letter-spacing:.18em;color:#fff3d5;opacity:.94}
+.world-bottom{position:absolute;left:clamp(22px,4.4vw,75px);right:clamp(22px,4.4vw,75px);bottom:24px;z-index:35;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.page-label{font:10px Georgia,serif;letter-spacing:.2em;color:#fff9df}
+.dots{display:flex;align-items:center;gap:13px}
+.dots button{padding:0;border:0;background:none;height:23px;display:grid;place-items:center;cursor:pointer}
+.dots button span{display:block;width:32px;height:2px;background:#fff8;transition:width .3s,background .3s}
+.dots button.active span{height:3px;width:49px;background:#fff0a5}
+.bottom-actions{display:flex;align-items:center;gap:20px}
+.tiny-nav{border:0;background:none;color:#fff4de;font:10px Georgia,serif;letter-spacing:.17em;padding:7px}
+.tiny-nav:hover{color:var(--butter)}
+.chapter-label{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);z-index:35;font:10px Georgia,serif;letter-spacing:.22em;text-align:center;white-space:nowrap;color:#fff4dc}
+.chapter-progress{position:absolute;left:0;bottom:0;height:3px;background:#fff1ad;width:20%;transition:width .8s;z-index:41}
+.chapter-index{position:absolute;right:5%;top:19%;z-index:8;writing-mode:vertical-rl;font:10px Georgia,serif;color:#fff8e7;letter-spacing:.2em}
+.float-words{position:absolute;z-index:3;font:900 clamp(70px,12vw,200px)/1 Impact,sans-serif;letter-spacing:-.04em;color:#fff;opacity:.14;white-space:nowrap;pointer-events:none}
+.traveler{position:absolute;z-index:10;width:63px;height:100px;left:44%;bottom:15%;filter:drop-shadow(8px 10px 0 #382a5670);animation:travelerBob 4s ease-in-out infinite}
+@keyframes travelerBob{50%{transform:translateY(-6px)}}
+.traveler .head{width:48px;height:52px;position:absolute;top:0;left:8px;border-radius:40% 45% 44% 45%;background:#faf7ee;border:2px solid #62506f;transform:rotate(7deg)}
+.traveler .head:before,.traveler .head:after{content:"";position:absolute;top:24px;width:3px;height:4px;background:#55476a;border-radius:50%}
+.traveler .head:before{left:15px}.traveler .head:after{left:30px}
+.traveler .body{width:34px;height:39px;position:absolute;top:49px;left:15px;background:#faf6e7;border:2px solid #64516d;border-radius:46% 46% 22% 22%}
+.traveler .arm{position:absolute;width:10px;height:31px;background:#faf6e7;border:2px solid #64516d;border-radius:9px;top:51px}
+.traveler .arm.left{left:9px;transform:rotate(12deg)}.traveler .arm.right{right:8px;transform:rotate(-16deg)}
+.traveler .leg{position:absolute;top:83px;width:12px;height:18px;background:#faf6e7;border:2px solid #64516d;border-radius:0 0 7px 7px}
+.traveler .leg.left{left:17px}.traveler .leg.right{left:35px}
+.traveler .antenna{position:absolute;width:2px;height:10px;left:30px;top:-8px;background:#faf6e7;transform:rotate(-18deg)}
+.traveler .antenna:before{content:"";position:absolute;top:-5px;left:-2px;width:6px;height:6px;border-radius:50%;background:#fcf0a8}
+.traveler-shadow{position:absolute;z-index:9;width:90px;height:18px;left:42.6%;bottom:12%;border-radius:50%;background:#3c315546;filter:blur(3px)}
+.lab-mono{position:absolute;left:56%;top:19%;width:clamp(125px,17vw,260px);height:64%;z-index:12;cursor:pointer;filter:drop-shadow(28px 32px 0 #5b416b53);perspective:1200px;transition:transform .7s cubic-bezier(.17,.82,.25,1),filter .7s}
+.lab-mono:hover,.lab-mono:focus-visible{transform:translateY(-9px) scale(1.025);filter:drop-shadow(24px 35px 0 #422f6850) drop-shadow(0 0 24px #bafffc81)}
+.lab-mono .front{position:absolute;left:16%;top:5%;height:92%;width:70%;background:linear-gradient(157deg,#e0cbff 0%,#afa0ed 28%,#a4c8ee 68%,#87f2dc 100%);clip-path:polygon(0 0,93% 8%,94% 100%,0 94%);border:2px solid #554b79;box-shadow:inset -18px 0 40px #5d71c43b}
+.lab-mono .side{position:absolute;right:0;top:13%;width:21%;height:85%;background:linear-gradient(165deg,#917fbd,#88b6de 72%,#69bcb7);clip-path:polygon(0 0,100% 3%,100% 100%,0 92%);border-right:2px solid #554b79}
+.lab-mono .cap{position:absolute;left:16%;top:0;width:83%;height:16%;background:#d7d0fa;clip-path:polygon(0 35%,82% 0,100% 48%,21% 100%);border:2px solid #554b79}
+.mono-glyph{position:absolute;z-index:3;left:31%;top:18%;width:48%;height:60%;color:#4f56a5;font-family:Georgia,serif;text-align:center;line-height:1.2;pointer-events:none}
+.mono-glyph .sigil{font:44px Georgia,serif;color:#5f5bb7;display:block;margin:6px 0 12px;text-shadow:0 0 15px #fff}
+.mono-glyph .runes{font:10px Georgia,serif;letter-spacing:.3em;writing-mode:vertical-rl;height:55%;margin:auto;opacity:.8}
+.mono-glyph .bands{height:27%;width:100%;margin-top:12px;background:repeating-linear-gradient(0deg,#535896 0 2px,transparent 2px 6px);opacity:.6;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+.mono-cta{position:absolute;z-index:20;right:-100px;top:46%;display:flex;align-items:center;gap:10px;color:#fff4b0;font:900 17px/1.15 Impact,sans-serif;letter-spacing:.2em;text-shadow:0 1px 5px #57416d}
+.mono-cta .spark{font-size:42px;animation:spark 2s ease-in-out infinite}
+@keyframes spark{50%{transform:rotate(70deg) scale(.75)}}
+.mono-charge{position:absolute;bottom:-15px;left:10%;width:90%;height:5px;background:#5237687d;overflow:hidden;opacity:0;transition:opacity .2s}
+.mono-charge i{display:block;width:0;height:100%;background:#fff4ad}
+.lab-mono.charging .mono-charge{opacity:1}
+.lab-mono.charging .mono-charge i{animation:charge 1.2s linear forwards}
+@keyframes charge{to{width:100%}}
+.lab-mono.pulse{animation:monopulse .8s ease-in-out}
+@keyframes monopulse{45%{filter:drop-shadow(0 0 50px #ffffff) brightness(1.3);transform:scale(1.06)}}
+.lab-ui{position:absolute;left:clamp(25px,7vw,112px);top:21%;z-index:15;max-width:365px}
+.lab-ui h1{font:900 clamp(46px,6.8vw,106px)/.93 Impact,"Arial Black",sans-serif;color:#fff2ae;letter-spacing:-.05em;text-shadow:4px 5px 0 #593b7255;margin:20px 0}
+.lab-ui .cn{font-size:clamp(21px,2.8vw,40px);letter-spacing:.13em;font-weight:900;margin:16px 0;color:#fff8ee}
+.lab-ui p{font-size:12px;line-height:2.1;color:#fff4ec;letter-spacing:.11em;max-width:330px}
+.lab-state{display:grid;gap:17px;margin-top:26px;max-width:275px}
+.lab-state .readout{display:flex;align-items:baseline;gap:16px;border-bottom:1px solid #ffffff6a;padding-bottom:11px}
+.lab-state strong{font:34px Georgia,serif;color:#fff3ad;font-weight:400}
+.lab-state small{font:10px Georgia,serif;color:#fff;letter-spacing:.17em}
+.status-note{font-size:10px;letter-spacing:.11em;line-height:2;color:#fff5d7;margin-top:20px}
+.status-note strong{font-weight:700;color:#fff5ae}
+.mini-annotations{position:absolute;z-index:9;right:8%;top:23%;color:#fff2c4;font:10px Georgia,serif;letter-spacing:.17em;line-height:1.7;text-align:right;max-width:240px}
+.flow-console{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);z-index:18;display:flex;gap:18px;justify-content:center;flex-wrap:wrap;width:85%}
+.flow-console button{background:#fff9ef21;border:1px solid #fff8dc9c;border-radius:40px;padding:12px 17px;color:#fff9ea;font-size:11px;letter-spacing:.1em;backdrop-filter:blur(6px)}
+.flow-console button.selected{background:#fff3b6;color:#483054;border-color:#fff3b6}
+.flow-console button:hover{background:#ffffff50}
+.reflect-monolith{opacity:.78;transform-origin:center}
+.reflect-view{position:absolute;left:clamp(28px,7vw,112px);right:auto;top:14%;width:min(41%,520px);max-width:none;z-index:16;padding:20px 26px 24px;border:1px solid rgba(255,255,255,.22);border-radius:30px;background:linear-gradient(180deg,rgba(160,220,225,.16),rgba(255,255,255,.05));backdrop-filter:blur(10px);box-shadow:0 24px 60px rgba(21,60,74,.12)}
+.reflect-view h2{font-size:clamp(34px,4.6vw,64px);letter-spacing:.08em;line-height:1.08;margin:14px 0 16px;color:#fff3b5}
+.reflect-view .intro{font-size:12px;line-height:1.95;color:#fffef4;max-width:30em}
+.reflect-view .metric{display:flex;gap:18px;flex-wrap:wrap;margin:20px 0 16px}
+.reflect-view .metric div{border-left:2px solid #fff5bd;padding-left:12px;min-width:88px}
+.reflect-view .metric strong{font:normal 41px Georgia,serif;display:block}
+.reflect-view .metric small{font:10px Georgia,serif;letter-spacing:.17em}
+.reflect-list{max-height:24vh;overflow-y:auto;scrollbar-color:#fff6b3 transparent;padding-right:8px}
+.reflect-list button{width:100%;display:flex;gap:12px;text-align:left;align-items:flex-start;color:#fffdf6;background:transparent;border:0;border-bottom:1px solid #ffffff58;padding:13px 0}
+.reflect-list button:hover{color:#fff2ad}
+.reflect-list b{font:24px Georgia,serif;color:#ffefb3}
+.reflect-list span{font-size:12px;line-height:1.6;display:block}
+.reflect-list small{display:block;font-size:9px;letter-spacing:.1em;margin-top:4px;opacity:.8}
+.empty-reflect{font-size:12px;line-height:2;color:#fff4de;padding:12px 0}
+.draft-content{position:absolute;z-index:15;left:clamp(25px,8vw,125px);top:25%;max-width:460px}
+.draft-content h2{font:900 clamp(50px,7.5vw,112px)/.9 Impact,sans-serif;color:#fff0b1;letter-spacing:-.05em;margin:16px 0 24px}
+.draft-content p{font-size:12px;line-height:2.1;letter-spacing:.1em;max-width:440px;color:#fdf8e9}
+.compass-path{display:flex;gap:25px;margin:30px 0;align-items:center}
+.compass-path>span{font:40px Georgia,serif;color:#fff1a8}
+.compass-path>div{font:11px monospace;line-height:1.8;color:#fff4e7}
+.orbit-counters{display:flex;gap:30px;margin-top:20px}
+.orbit-counters strong{font:48px Georgia,serif;display:block;color:#fff6b5}
+.orbit-counters span{font:10px Georgia,serif;letter-spacing:.15em}
+.footer-scene{position:absolute;left:0;right:0;bottom:74px;text-align:center;z-index:8;color:#fffad4;font:10px Georgia,serif;letter-spacing:.25em}
+.wipe{position:absolute;inset:0;z-index:75;background:#fff4bb;pointer-events:none;clip-path:circle(0 at 50% 50%);opacity:0}
+.wipe.play{animation:worldwipe 1s cubic-bezier(.6,.05,.2,1)}
+@keyframes worldwipe{0%{opacity:1;clip-path:circle(0 at 50% 50%)}47%{opacity:1;clip-path:circle(150% at 50% 50%)}63%{opacity:1;clip-path:circle(150% at 50% 50%)}100%{opacity:1;clip-path:circle(0 at 50% 50%)}}
+.world.active .enter{animation:sceneenter .8s ease both}
+@keyframes sceneenter{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:950px){
+ .nav-center{display:none}
+ .hero-copy{left:5%;top:22%;max-width:47%}
+ .big{font-size:clamp(55px,10vw,100px)}
+ .scene-graphic{width:120%;left:-10%}
+ .reflect-view{left:4%;width:min(45%,500px)}
+ .lab-ui{left:5%;max-width:310px}
+ .lab-mono{left:59%}
+ .mini-annotations{right:4%}
+}
+@media(max-width:680px){
+ .nav{top:15px;left:17px;right:17px}
+ .brand small{display:none}
+ .nav-actions{gap:8px}.navbtn{font-size:9px}
+ .hero-copy{top:18%;left:7%;max-width:84%}
+ .hero-copy .big{font-size:clamp(60px,15vw,98px)}
+ .hero-copy .description{max-width:80%;font-size:11px;line-height:1.8}
+ .scene-graphic{width:170%;height:95%;left:-34%;top:9%}
+ .chapter-index{display:none}
+ .world-bottom{left:17px;right:17px;bottom:15px}
+ .dots{gap:8px}.dots button span{width:19px}.dots button.active span{width:31px}
+ .bottom-actions{gap:6px}.tiny-nav{font-size:9px}
+ .page-label{display:none}
+ .chapter-label{bottom:45px;font-size:8px}
+ .lab-ui{left:7%;top:15%;max-width:80%}
+ .lab-ui h1{font-size:62px}
+ .lab-ui .cn{font-size:25px}
+ .lab-ui p{max-width:74%;font-size:11px;line-height:1.75}
+ .lab-state{display:flex;max-width:80%;gap:14px;margin-top:12px}
+ .lab-state .readout{display:block}.lab-state strong{font-size:25px}.lab-state small{font-size:8px;display:block}
+ .lab-mono{left:54%;top:42%;height:35%;width:125px}
+ .mono-cta{right:-54px;font-size:10px}.mono-cta .spark{font-size:22px}
+ .mini-annotations{display:none}
+ .traveler{left:30%;bottom:19%;transform:scale(.7);transform-origin:bottom center}
+ .traveler-shadow{left:30%;bottom:18%}
+ .flow-console{bottom:12%;gap:7px;width:90%}
+ .flow-console button{font-size:9px;padding:9px}
+ .reflect-view{left:5%;right:5%;top:12%;width:auto;max-width:none;padding:16px 18px 18px;border-radius:22px}
+ .reflect-view h2{font-size:clamp(34px,9vw,56px);margin:8px 0 12px;line-height:1.08}
+ .reflect-view .intro{font-size:11px;line-height:1.8;max-width:none}
+ .reflect-view .metric strong{font-size:28px}
+ .reflect-list{max-height:21vh}
+ .draft-content{top:18%;left:7%;max-width:86%}
+ .draft-content h2{font-size:68px}
+ .draft-content p{max-width:83%;font-size:11px}
+ .compass-path{gap:12px;margin:20px 0}
+ .orbit-counters strong{font-size:32px}
+ .footer-scene{bottom:62px;font-size:8px}
+}
+@media(max-height:650px) and (min-width:681px){
+ .hero-copy{top:18%}.big{font-size:100px}
+ .lab-ui{top:15%}.lab-ui h1{font-size:70px}.lab-state{margin-top:13px}
+ .reflect-view{top:10%}.reflect-list{max-height:22vh}
+ .draft-content{top:18%}
+}
+@media(prefers-reduced-motion:reduce){
+ .track{transition:none}.scene-graphic .slow,.scene-graphic .slow-2,.scene-graphic .orbital,.scene-graphic .twirl,.scene-graphic .shimmer,.traveler,.mono-cta .spark{animation:none!important}
+ .wipe.play{animation:none}
+}
+</style>
+<style>
+/* Unified ABYSS site typography & component frame; original art and controls retained. */
+:root{--abyss-shell-ink:#f0f0f4;--abyss-shell-edge:rgba(255,255,255,.24)}
+body{scrollbar-color:rgba(255,255,255,.28) #07090e}
+button,a,input,select,textarea{accent-color:#cbd6e7}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #f4f6ff!important;outline-offset:3px!important}
+::selection{background:#d5e6fd;color:#0a1220}
+#abyss-unified-badge{position:fixed;right:14px;bottom:13px;z-index:2147483600;pointer-events:none;padding:5px 9px;border:1px solid rgba(255,255,255,.27);background:rgba(5,7,15,.64);backdrop-filter:blur(12px);color:#d8e3e9;font:9px/1.2 Consolas,monospace;letter-spacing:.08em}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+</style><style id="abyss-competition-four-page-update">
+
+/* Competition layout fix: keep first scene controls reachable on short viewports. */
+.world-0{overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#f7edbd50 transparent;overscroll-behavior:contain}
+.world-0 .hero-copy{position:relative;top:auto;left:auto;max-width:min(52vw,660px);margin:clamp(77px,12vh,116px) 0 100px clamp(22px,7.1vw,114px);z-index:30;padding:0 0 14px;min-height:0}
+.world-0 .big{font-size:clamp(55px,min(8.3vw,13vh),132px);line-height:.86;margin:14px 0 11px;max-width:100%;overflow-wrap:normal}
+.world-0 .title-cn{font-size:clamp(24px,min(3.2vw,5vh),48px);margin:11px 0}
+.world-0 .description{font-size:clamp(11px,1.15vw,14px);line-height:1.75;margin:10px 0 15px;max-width:425px}
+.world-0 .pill-button{position:relative;display:inline-flex;z-index:35;margin:0 0 10px;pointer-events:auto}
+.world-0 .scene-graphic{pointer-events:none}
+@media (max-height:720px){
+ .world-0 .hero-copy{margin-top:75px;margin-bottom:82px}
+ .world-0 .big{font-size:clamp(48px,min(7vw,11.5vh),104px);margin:9px 0}
+ .world-0 .title-cn{margin:7px 0;font-size:clamp(22px,3vw,38px)}
+ .world-0 .description{line-height:1.55;margin:7px 0 11px}
+}
+@media (max-width:780px){
+ .world-0 .hero-copy{max-width:min(87vw,560px);margin-left:6vw;margin-top:clamp(68px,11vh,100px);padding-right:5vw}
+ .world-0 .big{font-size:clamp(47px,min(12vw,12.3vh),88px)}
+ .world-0 .description{max-width:78%}
+ .world-0 .scene-graphic{opacity:.7}
+}
+@media (max-width:520px){
+ .world-0 .hero-copy{max-width:90vw;margin-left:6vw;margin-bottom:94px}
+ .world-0 .big{font-size:clamp(44px,min(12vw,10.7vh),72px)}
+ .world-0 .title-cn{font-size:24px}
+ .world-0 .description{max-width:90%;line-height:1.6}
+}
+
+
+
+/* 2026-12-14: Reflection records floats directly over the illustrated world.
+   No container fill, border, halo or softened glass rectangle. */
+.world-3 .reflect-view{
+  background:transparent !important;
+  background-image:none !important;
+  border:0 !important;
+  outline:0 !important;
+  box-shadow:none !important;
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+  border-radius:0 !important;
+  padding:0 !important;
+}
+/* Keep the reading column legible while avoiding overlays on the artwork. */
+.world-3 .reflect-view .intro,.world-3 .reflect-view .metric,
+.world-3 .reflect-view .reflect-list{filter:drop-shadow(0 1px 2px rgba(36,79,86,.15))}
+@media(max-width:680px){
+  .world-3 .reflect-view{top:12%;left:7%;right:7%;width:86%}
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="track" id="track">
+<section class="world world-0 active" aria-label="起始星系">
+  <svg class="scene-graphic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+   <defs>
+    <radialGradient id="gplanet1"><stop stop-color="#ff9b6a"/><stop offset=".7" stop-color="#ee5c70"/><stop offset="1" stop-color="#be5c99"/></radialGradient>
+    <radialGradient id="gplanet2"><stop stop-color="#d26be7"/><stop offset="1" stop-color="#a042b2"/></radialGradient>
+    <radialGradient id="gplanet3"><stop stop-color="#96b5c7"/><stop offset=".9" stop-color="#4e6b99"/><stop offset="1" stop-color="#4b416e"/></radialGradient>
+    <radialGradient id="gplanet4"><stop stop-color="#baf3fa"/><stop offset="1" stop-color="#45adcd"/></radialGradient>
+   </defs>
+   <g class="slow" transform="translate(0,-14)">
+    <ellipse cx="750" cy="290" rx="540" ry="115" transform="rotate(-17 750 290)" fill="none" stroke="#41486b" stroke-width="3" opacity=".55"/>
+    <ellipse cx="750" cy="290" rx="585" ry="140" transform="rotate(-17 750 290)" fill="none" stroke="#e2d5b0" stroke-width="1" opacity=".65"/>
+    <ellipse cx="750" cy="290" rx="650" ry="168" transform="rotate(-17 750 290)" fill="none" stroke="#554271" stroke-width="1" stroke-dasharray="2 14" opacity=".6"/>
+   </g>
+   <g class="slow-2"><circle cx="700" cy="234" r="70" fill="url(#gplanet1)" class="ink"/><ellipse cx="684" cy="206" rx="30" ry="13" fill="#ffbc89" opacity=".35" transform="rotate(-32 684 206)"/><circle cx="720" cy="255" r="16" fill="#ec737a" opacity=".5"/>
+    <circle cx="420" cy="340" r="35" fill="url(#gplanet2)" class="ink"/><path d="M391 334Q420 303 449 338" fill="none" stroke="#e6a8f9" stroke-width="7" opacity=".5"/>
+    <g transform="rotate(-19 903 325)"><ellipse cx="903" cy="325" rx="75" ry="18" stroke="#eee2b0" stroke-width="8" fill="none"/><ellipse cx="903" cy="325" rx="78" ry="21" stroke="#595e9d" stroke-width="1" fill="none"/><circle cx="903" cy="325" r="37" fill="url(#gplanet2)" class="ink"/></g>
+    <circle cx="1080" cy="245" r="30" fill="url(#gplanet4)" class="ink"/><circle cx="280" cy="420" r="18" fill="#f2ce73" class="ink"/>
+   </g>
+   <g opacity=".8" class="slow"><circle cx="970" cy="180" r="7" fill="#72dafa"/><circle cx="280" cy="225" r="7" fill="#8d5cdd"/><circle cx="1124" cy="395" r="11" fill="#b3a7dc"/><circle cx="550" cy="170" r="7" fill="#b3f0ee"/></g>
+   <g fill="#564c72" opacity=".65"><circle cx="165" cy="165" r="2"/><circle cx="550" cy="90" r="2"/><circle cx="1133" cy="180" r="2"/><circle cx="890" cy="650" r="2"/><circle cx="1047" cy="530" r="2"/></g>
+   <path d="M275 510L309 487M307 503L329 460M1000 500L1030 490" class="thin"/>
+  </svg>
+  <div class="float-words" style="left:-2%;bottom:14%">OTHER WORLDS</div>
+  <div class="hero-copy">
+    <div class="eyebrow enter">ABYSS / 05</div>
+    <h1 class="big enter">BEYOND<span>THE KNOWN.</span></h1>
+    <h2 class="title-cn enter">进化实验室</h2>
+    <p class="description enter">穿越每一种未知，观察每一次变化。让思考生长，让下一次挑战拥有新的可能。</p>
+    <button class="pill-button enter" id="startExplore">探索实验世界 <span class="arrow">↗</span></button>
+  </div>
+  <div class="chapter-index">01 / COSMIC APPROACH · ORBITAL ROUTE</div>
+</section>
+<section class="world world-1" aria-label="反思记录行星">
+  <svg class="scene-graphic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+   <defs><linearGradient id="lavGround" x2=".9" y2="1"><stop stop-color="#b49bca"/><stop offset="1" stop-color="#6a6399"/></linearGradient></defs>
+   <path d="M0 510Q230 450 440 500T930 470T1280 490V720H0Z" fill="#947ca9" opacity=".45"/>
+   <path d="M0 580Q280 515 500 548T1030 520T1280 570V720H0Z" fill="url(#lavGround)"/>
+   <path d="M0 630Q340 576 550 610T1045 595T1280 630V720H0Z" fill="#685f94" opacity=".55"/>
+   <g class="slow"><path d="M620 450Q750 360 1050 398L1120 365L1170 400L1125 475L800 515Z" fill="#c4b8d8" opacity=".75"/><path d="M780 383Q900 345 1005 340L1040 350L920 375Z" fill="#7678ab" opacity=".8"/></g>
+   <g stroke="#615778" stroke-width="2" fill="none" opacity=".6"><path d="M0 585Q420 515 1280 595M0 660Q480 590 1280 650"/><ellipse cx="815" cy="580" rx="335" ry="94"/></g>
+   <g transform="translate(910 410)"><path d="M-48 58L-28 -16L22 -32L58 7L46 60Z" fill="#c1a4d2" class="ink"/><path d="M-28 -16L-2 -53L42 -41L22 -32Z" fill="#dcbbdf"/><path d="M22 -32L42 -41L71 14L46 60L58 7Z" fill="#7a7eac"/><path d="M0 -21L14 48M23 -10L35 40" class="thin"/></g>
+   <g class="slow-2"><circle cx="1060" cy="172" r="95" fill="#ead9db" opacity=".86"/><circle cx="1070" cy="165" r="42" fill="#f9e6df" opacity=".4"/><circle cx="468" cy="125" r="19" fill="#9be4dc"/><circle cx="870" cy="190" r="20" fill="#c7b7f4"/></g>
+   <g fill="#64567d" opacity=".4"><circle cx="55" cy="650" r="4"/><circle cx="200" cy="621" r="4"/><circle cx="1190" cy="610" r="6"/><circle cx="1111" cy="450" r="4"/></g>
+   <g transform="translate(500 482)" class="slow"><rect x="-47" y="-30" width="94" height="50" rx="8" fill="#655589" transform="rotate(-15)"/><path d="M-18 -27L14 -35L42 -10" fill="none" stroke="#d9c7dd" stroke-width="4"/><rect x="-8" y="-3" width="24" height="24" fill="#f5e569"/></g>
+  </svg>
+  <div class="hero-copy" style="max-width:500px;top:25%">
+    <div class="eyebrow">WORLD 02 / REFLECTION MEMORY</div>
+    <h2 class="big" style="font-size:clamp(60px,9vw,128px)">THE PAST<span>CAN GROW.</span></h2>
+    <p class="description">过去不是封存的结果，而是下一次进化的土壤。每份战报，都是可以重新审视的线索。</p>
+    <button class="pill-button" id="gotoLab">抵达进化石碑 <span class="arrow">↗</span></button>
+  </div>
+  <div class="chapter-index">02 / THE REFLECTION PLANET</div>
+</section>
+<section class="world world-2" aria-label="进化实验室交互石碑">
+  <svg class="scene-graphic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+   <path d="M0 498Q230 425 430 490T930 438T1280 475V720H0Z" fill="#ad6795"/>
+   <path d="M0 565Q200 525 450 555T980 545T1280 568V720H0Z" fill="#985b86"/>
+   <g fill="none" stroke="#68435d" opacity=".65"><ellipse cx="730" cy="546" rx="380" ry="115" stroke-width="2"/><ellipse cx="730" cy="546" rx="450" ry="150" stroke-width="1"/><path d="M0 642Q400 578 750 635T1280 643"/></g>
+   <g fill="#c98a9e" stroke="#8a527c" stroke-width="1"><path d="M170 564l29-29 33 7 23 29-17 27-62-4z"/><path d="M1050 578l23-33 40 0 18 32-20 27-48-6z"/><path d="M1150 475l13-19 31 10-7 23-27 6z"/></g>
+   <g stroke="#695273" stroke-width="3" fill="none"><path d="M955 600q-15-64 38-103q-56 25-65 74"/><path d="M988 532l18-34M994 550l27-31M900 628q-47-40-10-81"/></g>
+   <g fill="#ead3e1" opacity=".45"><circle cx="300" cy="320" r="5"/><circle cx="880" cy="210" r="4"/><circle cx="1155" cy="150" r="5"/></g>
+  </svg>
+  <div class="lab-ui">
+   <div class="eyebrow">MONOLITH / CONTROLLED EVOLUTION</div>
+   <h1>EVOLVE.</h1>
+   <div class="cn">进化实验室</div>
+   <p>触摸遗迹，唤醒实验档案。记录已经走过的训练轨迹，并为下一次实验找到方向。</p>
+   <div class="lab-state">
+    <div class="readout"><strong id="reviewedCount">0</strong><small>已记录 / REVIEWED</small></div>
+    <div class="readout"><strong id="draftCount">—</strong><small>候选策略 / DRAFT</small></div>
+    <div class="readout"><strong id="publishState">NO</strong><small>发布状态 / LIVE</small></div>
+   </div>
+   <div class="status-note"><strong>实验模式：</strong>当前仅展示本地训练记录，策略生成与发布需由正式服务端提供。</div>
+  </div>
+  <div class="traveler-shadow"></div>
+  <div class="traveler" aria-hidden="true"><div class="antenna"></div><div class="head"></div><div class="arm left"></div><div class="body"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div></div>
+  <div id="monolith" class="lab-mono" role="button" tabindex="0" aria-label="长按或点击进化石碑以唤醒实验室">
+   <div class="cap"></div><div class="front"></div><div class="side"></div>
+   <div class="mono-glyph"><span class="sigil">◇</span><div class="runes">Ξ λ ◈ ∞ Ψ ◇ Θ</div><div class="bands"></div></div>
+   <div class="mono-cta"><span class="spark">✦</span><span>TAP<br>HOLD</span></div>
+   <div class="mono-charge"><i></i></div>
+  </div>
+  <div class="mini-annotations">AWAITING THE NEXT REVISION<br>EXPLORE / REVIEW / EVOLVE</div>
+  <div class="chapter-index">03 / THE EVOLUTION MONOLITH</div>
+</section>
+<section class="world world-3" aria-label="进化反思记录">
+  <svg class="scene-graphic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+   <path d="M0 495Q190 390 420 475T820 460T1280 480V720H0Z" fill="#9bd9d0" opacity=".72"/>
+   <path d="M0 565Q300 535 510 585T990 520T1280 565V720H0Z" fill="#76b9b6" opacity=".65"/>
+   <path d="M0 625Q420 590 850 630T1280 622V720H0Z" fill="#72b5b1" opacity=".55"/>
+   <g fill="none" stroke="#517f96" stroke-width="1.7" opacity=".5"><ellipse cx="850" cy="560" rx="300" ry="80"/><ellipse cx="850" cy="560" rx="380" ry="113"/><ellipse cx="850" cy="560" rx="460" ry="150"/></g>
+   <g class="slow reflect-monolith" transform="translate(912 188) scale(0.82)"><path d="M0 300L0 0L75 10L90 330L35 350Z" fill="#91d8ed" stroke="#5266a3" stroke-width="3"/><path d="M0 0L35 -20L105 1L75 10Z" fill="#cbbcf1" stroke="#5266a3" stroke-width="2"/><path d="M75 10L105 1L118 312L90 330Z" fill="#a3b3ee" stroke="#5266a3" stroke-width="2"/><path d="M15 65L50 77L45 130L13 122Z" fill="#dab9ef" opacity=".65"/><path d="M12 240L46 251L44 290" stroke="#c9eff8" stroke-width="5" fill="none"/></g>
+   <g class="slow-2" opacity=".72"><ellipse cx="1020" cy="150" rx="90" ry="31" fill="#ffecf5"/><ellipse cx="350" cy="120" rx="130" ry="33" fill="#c4f6e9"/><circle cx="370" cy="200" r="12" fill="#dca9e9"/></g>
+   <g fill="#609f9e" opacity=".75"><path d="M1150 535l20-100 12 98z"/><path d="M1080 552l12-85 18 85z"/><path d="M450 510l25-72 16 78z"/></g>
+  </svg>
+  <div class="reflect-view">
+   <div class="eyebrow">POST-INTERVIEW / REFLECTION RECORDS</div>
+   <h2>反思生长，<br>再向前一步。</h2>
+   <p class="intro">这里呈现实际完成的面试记录。选中记录可以查看摘要，再跳转至原项目的面试战报。</p>
+   <div class="metric"><div><strong id="sessionCount">0</strong><small>SESSIONS</small></div><div><strong id="answerCount">0</strong><small>ANSWERS</small></div><div><strong id="hintCount">0</strong><small>HINTS</small></div></div>
+   <div class="reflect-list" id="reflectionList"></div>
+   <button class="pill-button" id="continueExplore">继续前往下一世界 <span class="arrow">↗</span></button>
+  </div>
+  <div class="chapter-index">04 / THE REFLECTION FOREST</div>
+</section>
+<section class="world world-4" aria-label="实验进度与未来">
+  <svg class="scene-graphic" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="islandFill" x2="0" y2="1"><stop stop-color="#a8f4da"/><stop offset=".4" stop-color="#85c9d0"/><stop offset=".4" stop-color="#7068ab"/><stop offset="1" stop-color="#674a91"/></linearGradient></defs>
+    <g class="slow"><ellipse cx="910" cy="344" rx="250" ry="114" fill="#b7dfe5" opacity=".65"/><path d="M680 310Q790 205 995 245T1180 344Q1150 422 930 448T685 361Z" fill="#7fdbcf" stroke="#8475a8" stroke-width="3"/><path d="M676 348Q840 424 1157 354L1100 485L960 585L810 523Z" fill="url(#islandFill)" stroke="#6b67a6" stroke-width="3"/><path d="M755 406L786 462L803 421M898 440L917 510L944 450M1040 408L1070 473L1080 405" fill="none" stroke="#d8a8f2" stroke-width="4" opacity=".5"/></g>
+    <g fill="#77dfcb" class="slow-2"><path d="M800 278Q820 220 840 270L856 320L790 314Z"/><path d="M940 255Q968 206 988 246L1000 317L920 310Z"/><path d="M1052 300Q1090 255 1097 298L1110 338L1038 335Z"/></g>
+    <g stroke="#4c6985" stroke-width="2" fill="none"><path d="M790 318Q903 355 1025 320"/><path d="M865 250L860 212L900 160M986 245L1010 185"/></g>
+    <g class="slow-2" fill="#fff6db" opacity=".8"><circle cx="200" cy="140" r="20"/><circle cx="1160" cy="154" r="14"/><circle cx="490" cy="410" r="6"/></g>
+  </svg>
+  <div class="draft-content">
+   <div class="eyebrow">CONTROLLED EVOLUTION / NEXT FRONTIER</div>
+   <h2>NEW<br>HORIZONS.</h2>
+   <p>下一次变化，也许只是更认真地回看一道题。真正的策略候选、评测、回滚与发布，应交由受控后端执行，而不是在浏览器里伪造。</p>
+   <div class="compass-path"><span>✧</span><div>OBSERVE → REFLECT → VERIFY → ITERATE<br>记录 · 反思 · 评估 · 迭代</div></div>
+   <div class="orbit-counters"><div><strong id="finalSessions">0</strong><span>TRAINING RECORDS</span></div><div><strong>—</strong><span>MODEL DRAFTS</span></div></div>
+   <button class="pill-button" id="practiceAgain">继续新的试炼 <span class="arrow">↗</span></button>
+  </div>
+  <div class="chapter-index">05 / A WORLD YET TO BE DISCOVERED</div>
+</section>
+</div>
+<div class="paper-grain" aria-hidden="true"></div>
+<header class="nav"><div class="brand"><span class="gem">✦</span><div>ABYSS <small>EVOLUTION FIELD NOTES</small></div></div><div class="nav-center">THE MONOLITH GARDEN · 05 / 08</div><div class="nav-actions"><button type="button" class="navbtn" id="motion">暂停动画 Ⅱ</button><button type="button" class="navbtn" id="home">返回指挥中心 ↗</button></div></header>
+<div class="chapter-index" id="globalIndex" style="z-index:37;top:100px">SYSTEM EVOLUTION / 05</div>
+<div class="chapter-label" id="chapterLabel">ORBITAL APPROACH</div>
+<div class="world-bottom">
+  <div class="page-label">ABYSS / INTERACTIVE WORLD / © 05</div>
+  <nav class="dots" id="chapterDots" aria-label="场景选择"></nav>
+  <div class="bottom-actions"><button class="tiny-nav" id="prev" type="button">← PREVIOUS</button><button class="tiny-nav" id="next" type="button">NEXT →</button></div>
+</div>
+<div class="chapter-progress" id="progress"></div>
+<div class="wipe" id="wipe"></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const scenes=[...document.querySelectorAll('.world')],names=['COSMIC APPROACH','THE REFLECTION PLANET','EVOLUTION MONOLITH','THE REFLECTION FOREST','NEW HORIZONS'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let current=0,busy=false,animated=!reduce.matches,history=[],profile={},holdTimer=null,mouse={x:0,y:0};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const roleName=x=>({java:'Java 后端',web:'Web 前端',frontend:'前端开发',backend:'后端开发'})[x]||String(x||'模拟面试');
+function navigate(target,id){
+ window.dispatchEvent(new CustomEvent('abyss:lab-navigate',{detail:{target,sessionId:id||null}}));
+ try{
+  if(window.parent!==window){
+   if(target==='report'&&typeof window.parent.openAbyssReport==='function'){window.parent.openAbyssReport(id);return}
+   if(typeof window.parent.show==='function')window.parent.show(target==='practice'?'roles':target);
+  }
+ }catch(_){}
+}
+function safeRecord(s){return s&&typeof s==='object'?s:null}
+function load(data){
+ const source=Array.isArray(data)?data:Array.isArray(data?.history)?data.history:Array.isArray(data?.main?.history)?data.main.history:[];
+ history=source.filter(s=>safeRecord(s)).map(s=>({...s,answers:Array.isArray(s.answers)?s.answers:[]}));
+ profile=data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+ let answers=history.reduce((n,s)=>n+s.answers.length,0),hints=history.reduce((n,s)=>n+(Number(s.hintTotal)||0),0);
+ $('sessionCount').textContent=history.length;$('answerCount').textContent=answers;$('hintCount').textContent=hints;
+ $('finalSessions').textContent=history.length;
+ // Reviewed is not a server-confirmed value. Display locally recorded sessions only.
+ $('reviewedCount').textContent=history.length;
+ $('draftCount').textContent='—';$('publishState').textContent='NO';
+ $('reflectionList').innerHTML=history.length?history.slice(0,12).map((s,i)=>`<button type="button" data-id="${i}"><b>${pad(i+1)}</b><span>${esc(roleName(s.role))} · ${s.answers.length} 道回答<small>${esc(dateLabel(s.finished||s.time))} / ${esc(s.id||'LOCAL')}</small></span><span>↗</span></button>`).join(''):'<div class="empty-reflect">星球上还没有留下反思记录。<br>完成一次面试后，训练档案会在这里发光。</div>';
+ $('reflectionList').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  const s=history[Number(b.dataset.id)];navigate('report',s?.id);
+ }));
+}
+function dateLabel(s){let d=new Date(s||'');return isNaN(d.getTime())?'未记录日期':d.toLocaleDateString('zh-CN')}
+function fromLocal(){try{return JSON.parse(localStorage.getItem('abyss-p3-inspired-demo-v1')||'{}')}catch{return {}}}
+window.renderAbyssLab=load;
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='ABYSS_LAB_DATA')load(e.data.payload)});
+window.addEventListener('storage',e=>{if(e.key==='abyss-p3-inspired-demo-v1')load(fromLocal())});
+const dots=$('chapterDots');
+scenes.forEach((s,i)=>{let b=document.createElement('button');b.type='button';b.innerHTML='<span></span>';b.setAttribute('aria-label',`前往 ${names[i]}`);b.addEventListener('click',()=>go(i));dots.appendChild(b)});
+function apply(){
+ $('track').style.transform=`translateX(-${100*current}%)`;
+ scenes.forEach((s,i)=>{s.classList.toggle('active',i===current);s.setAttribute('aria-hidden',i!==current?'true':'false')});
+ dots.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('active',i===current);b.setAttribute('aria-current',i===current?'step':'false')});
+ $('prev').disabled=current===0;$('next').disabled=current===scenes.length-1;
+ $('progress').style.width=100*(current+1)/scenes.length+'%';
+ $('chapterLabel').textContent=names[current];
+ $('globalIndex').textContent=`FIELD NOTE ${pad(current+1)} / ${pad(scenes.length)}`;
+}
+function go(index){
+ const target=Math.max(0,Math.min(scenes.length-1,index));
+ if(target===current||busy)return;
+ busy=true;
+ if(!reduce.matches){$('wipe').classList.remove('play');void $('wipe').offsetWidth;$('wipe').classList.add('play')}
+ const swap=()=>{current=target;apply()};
+ if(reduce.matches){swap();busy=false}
+ else{setTimeout(swap,420);setTimeout(()=>{busy=false;$('wipe').classList.remove('play')},1030)}
+}
+$('prev').addEventListener('click',()=>go(current-1));$('next').addEventListener('click',()=>go(current+1));
+$('startExplore').addEventListener('click',()=>go(1));$('gotoLab').addEventListener('click',()=>go(2));$('continueExplore').addEventListener('click',()=>go(4));
+$('home').addEventListener('click',()=>navigate('home'));$('practiceAgain').addEventListener('click',()=>navigate('practice'));
+window.addEventListener('keydown',e=>{
+ if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+ if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(current+1)}
+ if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(current-1)}
+ if(e.key==='Escape')navigate('home');
+});
+let wheelAt=0;
+$('app').addEventListener('wheel',e=>{if(e.ctrlKey)return;e.preventDefault();let now=performance.now();if(now-wheelAt<1150||Math.abs(e.deltaY)+Math.abs(e.deltaX)<16)return;wheelAt=now;go(current+((Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX)>0?1:-1))},{passive:false});
+let start=null;
+$('app').addEventListener('pointerdown',e=>{if(e.target.closest('button,[role="button"]'))return;start={x:e.clientX,y:e.clientY}});
+$('app').addEventListener('pointerup',e=>{if(!start)return;const dx=e.clientX-start.x;start=null;if(Math.abs(dx)>70)go(current+(dx<0?1:-1))});
+const mono=$('monolith');
+function illuminate(){mono.classList.remove('charging');mono.classList.add('pulse');setTimeout(()=>mono.classList.remove('pulse'),800);go(3)}
+function beginCharge(){mono.classList.remove('charging');void mono.offsetWidth;mono.classList.add('charging');holdTimer=setTimeout(()=>{holdTimer=null;illuminate()},1200)}
+function endCharge(){if(holdTimer){clearTimeout(holdTimer);holdTimer=null;mono.classList.remove('charging')}}
+mono.addEventListener('pointerdown',beginCharge);mono.addEventListener('pointerup',endCharge);mono.addEventListener('pointerleave',endCharge);mono.addEventListener('pointercancel',endCharge);
+mono.addEventListener('click',()=>{if(!busy)illuminate()});
+mono.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();illuminate()}});
+let motion=true;
+function setMotion(){
+ document.querySelectorAll('.scene-graphic .slow,.scene-graphic .slow-2,.scene-graphic .twirl,.scene-graphic .orbital,.traveler,.mono-cta .spark').forEach(el=>el.style.animationPlayState=motion?'running':'paused');
+ $('motion').textContent=motion?'暂停动画 Ⅱ':'播放动画 ▶';
+}
+$('motion').addEventListener('click',()=>{motion=!motion;setMotion()});motion=!reduce.matches;setMotion();
+// Light independent star dust. Only a few dozen particles to keep laptop/mobile smooth.
+const canvas=$('stars'),ctx=canvas.getContext('2d');
+let seed=153,stars=[],raf=0;
+function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
+function resize(){
+ const d=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
+ canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d);
+ ctx.setTransform(d,0,0,d,0,0);
+ stars=Array.from({length:Math.min(135,Math.floor(w*h/7500))},()=>({x:rand()*w,y:rand()*h,r:.3+rand()*1.65,p:rand()*7,v:.2+rand()}));
+}
+function paint(t){
+ const w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);
+ for(const s of stars){ctx.globalAlpha=.25+.47*(.5+.5*Math.sin(t*.001*s.v+s.p));ctx.fillStyle=current===2?'#ffe7eb':'#f2ffed';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill()}
+ ctx.globalAlpha=1;
+ if(motion&&!reduce.matches)raf=requestAnimationFrame(paint);
+}
+function resetCanvas(){cancelAnimationFrame(raf);resize();paint(0)}
+$('motion').addEventListener('click',resetCanvas);
+window.addEventListener('resize',resetCanvas);
+load(fromLocal());apply();resetCanvas();
+})();
+</script>
+<script src="./page-actions.js"></script></body>
+</html>

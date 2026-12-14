@@ -668,26 +668,26 @@ select:focus-visible {
   position: absolute;
   z-index: 9;
   left: 6.7%;
-  top: 54%;
-  width: min(41%, 520px);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  top: 44.5%;
+  width: min(44%, 540px);
+  display: flex;
+  flex-direction: column;
   gap: 0;
   transform: rotate(-4deg);
+  transform-origin: left top;
   filter: drop-shadow(0 3px 10px #001c42ad);
 }
 
 .menu-item {
-  grid-column: 1 / -1;
   position: relative;
   border: 0;
   text-align: left;
-  padding: min(0.45vh, 4px) 18px min(0.45vh, 4px) 25px;
+  padding: clamp(2px, 0.34vh, 4px) 18px clamp(2px, 0.34vh, 4px) 22px;
   color: #e8f8ff;
   background: transparent;
-  font: italic 1000 min(1.96vw, 3.1vh, 31px) Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
+  font: italic 1000 clamp(15px, min(1.68vw, 2.45vh), 25px) / 1.12 Impact, 'Arial Black', 'Microsoft YaHei', sans-serif;
   letter-spacing: 0.4px;
-  line-height: 1.13;
+  white-space: nowrap;
   transform: skewX(-10deg);
   text-shadow: 2px 3px #0954b3;
   transition:
@@ -701,6 +701,9 @@ select:focus-visible {
 }
 
 .menu-item small {
+  display: inline-block;
+  width: 20px;
+  text-align: right;
   font: 700 10px monospace;
   letter-spacing: 1px;
   vertical-align: middle;
@@ -746,28 +749,6 @@ select:focus-visible {
   height: 9px;
   border-radius: 50%;
   background: #156ca7;
-}
-
-.menu-extra {
-  margin: 1.5vh 6px 0 0;
-  padding: 7px 0;
-  border: 0;
-  border-top: 1px solid #69fff088;
-  background: #051b3cbf;
-  color: #d6feff;
-  transform: skewX(-10deg);
-  font-weight: 700;
-}
-
-.menu-extra small {
-  margin-right: 8px;
-  font: 700 10px monospace;
-}
-
-.menu-extra.selected,
-.menu-extra:hover {
-  color: #023c77;
-  background: #9df1ff;
 }
 
 .menu-note {
@@ -2275,4 +2256,127 @@ select:focus-visible {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Unified Single-Row Topbar + Embedded ABYSS Visual Stage */
+.viewport.abyss-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+#abyss-topbar {
+  position: relative;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 0.9vw, 14px);
+  height: 58px;
+  min-height: 58px;
+  padding: 6px clamp(12px, 1.8vw, 24px);
+  background: linear-gradient(90deg, rgba(6, 13, 29, 0.96), rgba(11, 25, 52, 0.94) 55%, rgba(5, 11, 24, 0.96));
+  border-bottom: 1px solid rgba(105, 255, 240, 0.22);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.45);
+}
+
+.topbar-brand {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px 4px 0;
+  color: #f4f7ff;
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.topbar-brand span {
+  color: var(--cyan);
+  margin-left: 2px;
+}
+
+.topbar-routes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(105, 255, 240, 0.28) transparent;
+}
+
+.topbar-routes button {
+  flex: 0 0 auto;
+  padding: 7px clamp(8px, 0.85vw, 14px);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #c9dff3;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+
+.topbar-routes button:hover {
+  background: rgba(105, 255, 240, 0.1);
+  color: #ffffff;
+}
+
+.topbar-routes button.active {
+  border-color: rgba(105, 255, 240, 0.56);
+  background: rgba(105, 255, 240, 0.15);
+  color: #ffffff;
+}
+
+.topbar-utility {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.abyss-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.abyss-visual-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #06080e;
+}
+
+.abyss-shell .screen-kicker {
+  top: 4.5%;
+}
+
+.abyss-shell .screen-title {
+  top: 8.8%;
+  font-size: min(6.4vw, 9.2vh, 94px);
+}
+
+.abyss-shell .main-desc {
+  top: 31%;
+}
+
+.abyss-shell .menu-note {
+  bottom: 4.8%;
+}
+
+.abyss-shell .page-head {
+  padding-top: 20px;
+}
+
+.abyss-shell .pop {
+  top: 66px;
 }

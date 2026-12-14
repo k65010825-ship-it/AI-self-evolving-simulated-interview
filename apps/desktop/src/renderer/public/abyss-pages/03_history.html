@@ -1,0 +1,293 @@
+﻿<!doctype html>
+<!--
+ ABYSS 03 / PURPLE ORBIT MEMORY ARCHIVE
+ Reference: the user's new 5-minute walkthrough of a white / lavender
+ orbital timeline with floating photo and text strips around a central disc.
+ Layers: paper, soft lilac bloom, axis, circular disc, alternate memory strips, detail drawer.
+ All memory strips represent actual history sessions; no invented completed sessions.
+ Exports window.renderAbyssHistory(), uses abyss-p3-inspired-demo-v1 and
+ dispatches abyss:history-navigate {action,id} for integration.
+-->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff"><title>ABYSS · 历史档案</title>
+<style>
+:root{--paper:#fff;--ink:#29223f;--purple:#8b60b4;--violet:#b59ddd;--pale:#f1ecff;--muted:#897d9b;--line:#e9e3f0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#fff;color:var(--ink);font-family:"Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #8b6ac7;outline-offset:3px}
+#app{position:relative;width:100%;height:100svh;min-height:530px;overflow:hidden;background:radial-gradient(ellipse at 54% 53%,#f2eeff 0%,#fff 49%,#fff 100%);isolation:isolate}
+#app:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 52% 47%,#c4b8ff68,transparent 34%);filter:blur(12px)}
+.texture{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.13;background-image:radial-gradient(#aa91cf .6px,transparent 1px);background-size:22px 22px;mask-image:radial-gradient(ellipse at center,#000,transparent 78%)}
+.top{position:absolute;top:0;left:0;right:0;height:72px;z-index:30;padding:0 clamp(20px,3vw,55px);display:flex;align-items:center;gap:15px;background:#ffffffdc;border-bottom:1px solid #eeeaf3;backdrop-filter:blur(8px)}
+.logo{font:900 22px Georgia,serif;color:#6e4c9e;white-space:nowrap}.logo span{color:#b998d8}
+.logo small{display:block;font:9px monospace;color:#9386a6;letter-spacing:.17em;margin-top:3px}
+.top-center{flex:1;text-align:center;color:#a39aaf;font:10px monospace;letter-spacing:.2em}
+.metrics{display:flex;gap:15px}.metrics div{display:flex;flex-direction:column;align-items:flex-end}
+.metrics b{font:900 16px Arial;color:#7d5ca9}.metrics small{font:8px monospace;color:#958ca1}
+.home{border:1px solid #d8cbe7;background:#fff;color:#654c88;padding:9px 13px;font-size:11px;font-weight:800;white-space:nowrap}
+.home:hover{background:#f0e8fa}
+/* Reference composition: big empty white left field, central luminous disc, right layered card stack */
+.space{position:absolute;inset:72px 0 57px;z-index:3;display:grid;grid-template-columns:30% 24% 46%;gap:0;isolation:isolate}
+.left{position:relative;z-index:5;padding:clamp(25px,5vw,75px) 0 30px clamp(20px,6vw,100px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.eyebrow{font:900 10px monospace;letter-spacing:.25em;color:#a68cc6}
+.left h1{margin:25px 0 7px;font:900 clamp(39px,5.3vw,83px)/1.07 Georgia,serif;letter-spacing:-.055em;color:#654588}
+.left h1 em{font-style:normal;color:#b395cf}
+.left p{color:#8a7e9b;font-size:13px;line-height:2;max-width:360px;margin:12px 0 19px}
+.search{width:min(335px,94%);border:0;border-bottom:1px solid #c6b5db;border-radius:0;padding:12px 2px;background:transparent;color:#543a74;font-size:12px;outline-offset:3px}
+.search::placeholder{color:#aaa0b3}
+.filterbar{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.filterbar button{font-size:10px;background:white;border:1px solid #ddcfeb;color:#886fa6;padding:8px 11px}
+.filterbar button.active{background:#8062a8;color:white;border-color:#8062a8}
+.summary{margin-top:24px;display:flex;gap:18px;flex-wrap:wrap}
+.summary div{border-left:2px solid #c8b2dc;padding-left:10px}
+.summary b{display:block;font:900 24px Georgia,serif;color:#765596}
+.summary small{font:9px monospace;color:#aa9fb7}
+.hint{margin-top:25px;font:9px/1.8 monospace;color:#a499b6;letter-spacing:.05em}
+/* Central orbit */
+.orbit-area{position:relative;z-index:8;pointer-events:none;display:grid;place-items:center}
+.orbit-aura{position:absolute;left:-40%;right:-60%;top:2%;bottom:-2%;background:radial-gradient(ellipse at 52% 50%,#c1afe8a1 0%,#d8cbfd62 21%,#eee9ff60 37%,transparent 67%);filter:blur(10px);animation:aura 8s ease-in-out infinite alternate}
+@keyframes aura{to{transform:scale(1.12);opacity:.68}}
+.orbit-axis{position:absolute;height:86%;width:1px;left:50%;top:7%;background:linear-gradient(transparent,#9a7fbc9c 28%,#7d63aa8a 50%,#9a7fbc9c 72%,transparent)}
+.orbit-ring{position:absolute;left:50%;top:50%;width:min(24vw,312px);aspect-ratio:1;border-radius:50%;border:1px solid #a88bcb30;transform:translate(-50%,-50%) rotateX(65deg) rotate(-24deg);box-shadow:0 0 0 30px #b9a8d40b}
+.orbit-shadow{position:absolute;left:50%;top:51%;width:110px;height:110px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 10px 34px #7153ad60}
+.orbit-disc{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:clamp(100px,11vw,164px);aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 12px 26px #7d64a450,0 0 0 1px #ece6f6;display:grid;place-items:center;animation:discFloat 5s ease-in-out infinite}
+.orbit-disc span{font:800 10px monospace;letter-spacing:.15em;color:#a28aba;opacity:0;transition:opacity .25s}
+.orbit-area:hover .orbit-disc span{opacity:1}
+@keyframes discFloat{50%{transform:translate(-50%,-55%)}}
+.orbit-arc{position:absolute;width:280px;height:280px;border-radius:50%;top:50%;left:50%;border:1px dashed #bba5d662;transform:translate(-50%,-50%) rotate(20deg);animation:rot 30s linear infinite}
+@keyframes rot{to{transform:translate(-50%,-50%) rotate(380deg)}}
+/* Right cards alternate photo-like texture and live record descriptions */
+.right{position:relative;z-index:9;display:flex;align-items:center;padding:16px max(3vw,23px) 14px 0;min-height:0}
+.timeline{position:relative;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;padding:20px 10px 25px 4%;scrollbar-width:thin;scrollbar-color:#c8b7d8 transparent}
+.timeline:before{content:"";position:absolute;left:3%;top:0;bottom:0;width:1px;background:#e6dbf2}
+.memory-row{position:relative;margin:0 0 11px;display:flex;align-items:center;min-height:58px;width:87%;max-width:470px;animation:cardEnter .55s ease both;animation-delay:calc(var(--i)*65ms)}
+.memory-row:nth-child(even){margin-left:9%;width:78%}
+.memory-row:nth-child(odd){margin-left:0}
+@keyframes cardEnter{from{opacity:0;transform:translate(32px,15px)}to{opacity:1;transform:translate(0,0)}}
+.memory-card{width:100%;border:1px solid #e7dff1;background:#fff;box-shadow:5px 6px 13px #7c60ab1b;cursor:pointer;text-align:left;padding:0;min-height:62px;display:flex;align-items:center;overflow:hidden;transition:transform .24s,box-shadow .24s}
+.memory-card:hover{transform:translateX(5px);box-shadow:7px 11px 20px #8f6bb12a}
+.memory-card.active{outline:2px solid #b6a1d1}
+.memory-row.image .memory-card{height:76px;border:9px solid #fff;box-shadow:5px 6px 13px #6c4d9b33;background:linear-gradient(135deg,#3d3272 0%,#7854ac 37%,#ad8dd0 64%,#4e3976 100%);position:relative}
+.memory-row.image .memory-card:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 47% 45%,#f7cbee77,transparent 40%),repeating-linear-gradient(-28deg,#8264bb47 0 9px,#ad8bc763 10px 25px,#44347272 27px 38px);filter:blur(.2px)}
+.memory-row.image .memory-card .image-copy{position:relative;z-index:2;color:#fdf8ff;padding:10px 12px;font:900 11px Georgia,serif;letter-spacing:.09em;text-shadow:0 2px 5px #210c4a}
+.memory-row.image .memory-card small{display:block;font:9px monospace;margin-top:6px}
+.memory-row.text .memory-card{padding:12px 14px;min-height:70px;flex-direction:column;align-items:flex-start;justify-content:center}
+.memory-row.text strong{display:block;font-size:12px;color:#70538f}
+.memory-row.text small{display:block;font:10px/1.6 monospace;color:#9587a9;margin-top:6px;max-width:100%}
+.memory-row .connector{position:absolute;left:-28px;top:50%;width:24px;height:1px;background:#bda8d4}
+.memory-row .connector:before{content:"";position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:#bda8d4}
+.empty-state{padding:40px 17px;color:#9d90af;line-height:2;font-size:13px}
+.floatnav{position:absolute;bottom:17px;right:clamp(25px,4vw,60px);z-index:15;display:flex;gap:7px}
+.floatnav button{background:#fff;color:#755b99;border:1px solid #e3d8ef;width:34px;height:34px;box-shadow:2px 4px 8px #b7a4d02c}
+.floatnav button:hover{background:#f1e9fa}
+/* Inspect drawer: no fake data; full q/a display */
+.drawer{position:absolute;z-index:45;right:0;top:72px;bottom:57px;width:min(570px,95%);background:#ffffffec;backdrop-filter:blur(17px);border-left:1px solid #e4d9ed;box-shadow:-16px 0 50px #76509f2a;transform:translateX(110%);transition:transform .45s cubic-bezier(.2,.75,.2,1);display:flex;flex-direction:column}
+.drawer.open{transform:translateX(0)}
+.drawer-head{padding:19px 24px;display:flex;gap:12px;align-items:center;border-bottom:1px solid #eae1f2}
+.drawer-head>div{flex:1}
+.drawer-head small{font:9px monospace;letter-spacing:.16em;color:#aa91ba}
+.drawer-head h2{font-size:22px;color:#67468b;margin:5px 0 0}
+.drawer-head button{background:#8b67b4;color:#fff;border:0;width:32px;height:32px;font-size:19px}
+.drawer-stats{padding:10px 24px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #ece4f4}
+.drawer-stats span{padding:7px 11px;border:1px solid #e6d9f0;background:#faf8ff;color:#866d9b;font:10px monospace}
+.drawer-list{flex:1;overflow:auto;padding:12px 24px;min-height:0}
+.qa{padding:16px 0;border-bottom:1px solid #e9e2ee}
+.qa strong{display:block;color:#72548f;font-size:13px;line-height:1.7}
+.qa p{font-size:12px;color:#62566e;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85}
+.qa small{font:10px monospace;color:#aa88bc}
+.drawer-footer{padding:14px 24px;display:flex;gap:9px;border-top:1px solid #e8dfed}
+.drawer-footer button{border:1px solid #cbbbda;background:#fff;color:#775c92;padding:10px 16px;font-weight:800;font-size:12px}
+.drawer-footer button.primary{background:#8c69b2;color:#fff}
+.drawer-footer button:disabled{opacity:.4}
+.bottom{position:absolute;bottom:0;left:0;right:0;height:57px;z-index:30;display:flex;gap:14px;align-items:center;padding:0 clamp(19px,3vw,55px);background:#ffffffeb;border-top:1px solid #eee8f4}
+.bottom .chapter{font:900 10px monospace;letter-spacing:.15em;color:#957dac}
+.bottom .line{flex:1;border-top:1px solid #ebdff4}
+.bottom button{background:none;border:0;color:#7b6096;font-weight:700;font-size:11px}
+.bottom button.active{color:#503376}
+.toast{position:absolute;z-index:100;bottom:68px;left:50%;transform:translate(-50%,10px);background:#705198;color:#fff;padding:11px 16px;font-size:12px;opacity:0;transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1050px){.space{grid-template-columns:32% 19% 49%}.left{padding-left:25px}.left h1{font-size:clamp(36px,5vw,65px)}.left p{font-size:12px}.orbit-disc{width:120px}}
+@media(max-width:680px){
+ #app{min-height:500px}.top{height:57px;padding:0 12px;gap:6px}.logo{font-size:17px}.logo small{font-size:7px}.top-center{display:none}.metrics{gap:8px}.metrics b{font-size:12px}.metrics small{font-size:7px}.home{font-size:9px;padding:7px 8px}
+ .space{inset:57px 0 51px;display:grid;grid-template-columns:43% 57%;grid-template-rows:37% 63%;min-height:0}
+ .left{grid-column:1/3;grid-row:1;align-items:flex-start;padding:15px 15px 2px;justify-content:center}
+ .eyebrow{font-size:8px}.left h1{font-size:clamp(36px,10vw,55px);margin:8px 0}.left p{font-size:10px;max-width:75%;line-height:1.5;margin:4px 0 7px}.search{width:58%;padding:6px 1px;font-size:10px}
+ .filterbar{margin-top:7px}.filterbar button{font-size:9px;padding:6px 8px}
+ .summary{position:absolute;top:14px;right:10px;display:block;margin:0}.summary div{margin-bottom:9px;padding-left:7px}.summary b{font-size:16px}.summary small{font-size:7px}
+ .hint{display:none}
+ .orbit-area{grid-column:1;grid-row:2;align-self:stretch}
+ .orbit-aura{left:-60%;right:-85%}.orbit-arc{width:185px;height:185px}
+ .orbit-disc{width:clamp(75px,21vw,110px)}.orbit-shadow{width:80px;height:80px}
+ .orbit-axis{height:95%;top:3%}
+ .right{grid-column:2;grid-row:2;padding:2px 5px 6px 0}
+ .timeline{padding:6px 8px 30px 7px}
+ .memory-row,.memory-row:nth-child(even){width:97%;margin-left:0;min-height:50px;margin-bottom:7px}
+ .memory-row.image .memory-card{height:66px;border-width:5px}
+ .memory-row.text .memory-card{min-height:64px;padding:8px}
+ .memory-row.text strong{font-size:10px}.memory-row.text small{font-size:8px;margin-top:4px}
+ .memory-row .connector{display:none}
+ .floatnav{right:12px;bottom:5px}.floatnav button{width:27px;height:27px}
+ .drawer{top:57px;bottom:51px;width:100%}
+ .drawer-head{padding:12px 14px}.drawer-head h2{font-size:18px}.drawer-stats{padding:8px 14px}
+ .drawer-list{padding:5px 14px}.qa{padding:11px 0}.drawer-footer{padding:10px 14px}
+ .bottom{height:51px;padding:0 12px}.bottom .chapter{font-size:8px}.bottom button{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.orbit-aura,.orbit-disc,.orbit-arc{animation:none!important}.memory-row{animation:none!important}.drawer{transition:none!important}}
+</style><style>
+/* Unified ABYSS site typography & component frame; original art and controls retained. */
+:root{--abyss-shell-ink:#f0f0f4;--abyss-shell-edge:rgba(255,255,255,.24)}
+body{scrollbar-color:rgba(255,255,255,.28) #07090e}
+button,a,input,select,textarea{accent-color:#cbd6e7}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #f4f6ff!important;outline-offset:3px!important}
+::selection{background:#d5e6fd;color:#0a1220}
+#abyss-unified-badge{position:fixed;right:14px;bottom:13px;z-index:2147483600;pointer-events:none;padding:5px 9px;border:1px solid rgba(255,255,255,.27);background:rgba(5,7,15,.64);backdrop-filter:blur(12px);color:#d8e3e9;font:9px/1.2 Consolas,monospace;letter-spacing:.08em}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+</style></head><body><div id="app">
+<div class="texture"></div>
+<header class="top"><div class="logo">ABYSS <span>03</span><small>THE ORBIT OF MEMORIES</small></div>
+<div class="top-center">EVERY ANSWER BECOMES A MEMORY / ARCHIVE</div>
+<div class="metrics"><div><b id="topSessions">00</b><small>SESSIONS</small></div><div><b id="topAnswers">00</b><small>ANSWERS</small></div></div>
+<button id="home" class="home">返回指挥中心 ↗</button></header>
+<main class="space">
+<section class="left"><div class="eyebrow">CHAPTER 03 · MEMORIES IN ORBIT</div>
+<h1>时光<em>回廊.</em></h1>
+<p>让每一次面试回答，都成为绕着记忆之心缓缓运行的光。沿时间轴，重新翻阅属于你的成长记录。</p>
+<input id="search" class="search" type="search" placeholder="⌕ 搜索岗位 / 问题 / 会话编号" aria-label="搜索历史面试">
+<div class="filterbar"><button data-filter="all" class="active">全部记录</button><button data-filter="java">Java</button><button data-filter="web">Web</button></div>
+<div class="summary"><div><b id="summaryCount">00</b><small>MEMORY FRAGMENTS</small></div><div><b id="summaryHints">00</b><small>HINTS USED</small></div></div>
+<div class="hint">SCROLL TO EXPLORE / CLICK A MEMORY<br>键盘 ↑ ↓ 亦可切换记录</div></section>
+<div class="orbit-area" aria-hidden="true"><div class="orbit-aura"></div><div class="orbit-axis"></div><div class="orbit-ring"></div><div class="orbit-arc"></div><div class="orbit-shadow"></div><div class="orbit-disc"><span>ABYSS 03</span></div></div>
+<section class="right"><div id="timeline" class="timeline" aria-label="历史会话记忆时间轴"></div></section>
+<div class="floatnav"><button id="prev" aria-label="上一条">↑</button><button id="next" aria-label="下一条">↓</button></div>
+</main>
+<footer class="bottom"><span class="chapter">03 / THE MEMORY COLLECTION</span><span class="line"></span>
+<button id="allTab" class="active">◌ 记忆轨道</button><button id="statsBtn">⌁ 统计</button><button id="viewSelected">展开档案 ↗</button></footer>
+<aside id="drawer" class="drawer" aria-label="面试记录详情">
+<div class="drawer-head"><div><small id="drawerEyebrow">ABYSS / SESSION DETAILS</small><h2 id="drawerTitle">历史档案</h2></div><button id="closeDrawer" aria-label="关闭详情">×</button></div>
+<div id="drawerStats" class="drawer-stats"></div><div id="drawerList" class="drawer-list"></div>
+<div class="drawer-footer"><button id="drawerBack">返回轨道</button><button class="primary" id="drawerReport">查看本场战报 ↗</button></div>
+</aside><div id="toast" class="toast" role="status" aria-live="polite"></div></div><script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),STORE='abyss-p3-inspired-demo-v1';
+let records=[],visible=[],selected=null,filter='all',query='',opened=false;
+const pad=v=>String(v).padStart(2,'0');
+const num=x=>Number.isFinite(Number(x))?Number(x):0;
+const role=x=>({java:'Java 后端',backend:'Java 后端',web:'Web 前端',frontend:'Web 前端'})[String(x||'').toLowerCase()]||String(x||'综合面试');
+const answers=r=>Array.isArray(r?.answers)?r.answers:[];
+const hints=r=>num(r?.hintTotal??r?.hintsUsed??r?.hintCount);
+function date(r){const v=r?.createdAt??r?.created??r?.date??r?.time??r?.timestamp??r?.finishedAt;
+ if(v===undefined||v===null)return null;const d=new Date(typeof v==='number'&&v<1e12?v*1000:v);return Number.isFinite(+d)?d:null;}
+function read(){try{const v=JSON.parse(localStorage.getItem(STORE)||'{}');return Array.isArray(v)?v:Array.isArray(v.history)?v.history:[]}catch{return []}}
+function normalize(raw){
+ const list=Array.isArray(raw)?raw:Array.isArray(raw?.history)?raw.history:Array.isArray(raw?.records)?raw.records:[];
+ const oldId=selected?.id;
+ records=list.filter(x=>x&&typeof x==='object');
+ selected=records.find(r=>oldId!==undefined&&r.id===oldId)||records[0]||null;
+ render();
+}
+function refine(){
+ const term=query.toLowerCase();
+ visible=records.filter(r=>{
+ const v=String(r.role||'').toLowerCase();
+ if(filter==='java'&&!['java','backend'].includes(v))return false;
+ if(filter==='web'&&!['web','frontend'].includes(v))return false;
+ const blob=[r.id,role(r.role),...answers(r).flatMap(a=>[a?.q,a?.question,a?.title,a?.a,a?.answer,a?.text])].join(' ').toLowerCase();
+ return blob.includes(term);
+ }).sort((a,b)=>(date(b)?.getTime()||0)-(date(a)?.getTime()||0));
+ if(!visible.includes(selected))selected=visible[0]||null;
+}
+function select(r,scroll=true){
+ selected=r;render(false);
+ if(scroll){const item=document.querySelector('.memory-row.selected');item?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+}
+function render(full=true){
+ refine();$('topSessions').textContent=pad(records.length);
+ $('topAnswers').textContent=pad(records.reduce((n,r)=>n+answers(r).length,0));
+ $('summaryCount').textContent=pad(visible.length);
+ $('summaryHints').textContent=pad(visible.reduce((n,r)=>n+hints(r),0));
+ document.querySelectorAll('.filterbar button').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
+ const rail=$('timeline');rail.replaceChildren();
+ if(!visible.length){
+  const el=document.createElement('div');el.className='empty-state';
+  el.textContent=query?'没有找到符合关键词的历史档案。':'这里还没有已完成的面试记录。完成一次面试后，真实记忆碎片就会沿轨道出现。';rail.append(el);
+ }
+ visible.forEach((r,i)=>{
+  const wrap=document.createElement('div');wrap.className='memory-row '+(i%2===0?'image':'text')+(r===selected?' selected':'');wrap.style.setProperty('--i',String(Math.min(i,10)));
+  const conn=document.createElement('span');conn.className='connector';
+  const b=document.createElement('button');b.type='button';b.className='memory-card'+(r===selected?' active':'');
+  const dt=date(r),title=role(r.role),when=dt?dt.toLocaleDateString('zh-CN'):'时间未记录';
+  if(i%2===0){
+    const copy=document.createElement('div');copy.className='image-copy';
+    const sm=document.createElement('small');copy.textContent='MEMORY / '+pad(i+1)+' · '+title;sm.textContent=when+' / '+answers(r).length+' QUESTIONS';copy.append(sm);b.append(copy);
+  }else{
+    const strong=document.createElement('strong');strong.textContent=pad(i+1)+' / '+title;
+    const small=document.createElement('small');small.textContent=when+' · '+answers(r).length+' 道题 · '+hints(r)+' 次提示';b.append(strong,small);
+  }
+  b.addEventListener('click',()=>{select(r,false);openDetail()});
+  wrap.append(conn,b);rail.append(wrap);
+ });
+ $('prev').disabled=!selected||visible.indexOf(selected)===0;
+ $('next').disabled=!selected||visible.indexOf(selected)===visible.length-1;
+ $('viewSelected').disabled=!selected;
+ if(opened)paintDetail();
+}
+function make(tag,cls,content){const el=document.createElement(tag);if(cls)el.className=cls;if(content!==undefined)el.textContent=String(content);return el}
+function paintDetail(){
+ if(!selected){closeDetail();return}
+ const r=selected,dt=date(r);$('drawerTitle').textContent=role(r.role)+' · 记忆档案';
+ $('drawerEyebrow').textContent='SESSION / '+String(r.id??pad(visible.indexOf(r)+1));
+ const stats=$('drawerStats');stats.replaceChildren();
+ [dt?dt.toLocaleString('zh-CN'):'日期未记录',answers(r).length+' 道题',hints(r)+' 次提示'].forEach(x=>stats.append(make('span','',x)));
+ const list=$('drawerList');list.replaceChildren();
+ if(!answers(r).length)list.append(make('p','','这条会话暂无可查看的原始回答。'));
+ answers(r).forEach((a,i)=>{
+  const div=make('section','qa'),q=make('strong','',`Q${pad(i+1)} · ${a?.q??a?.question??a?.title??'未保存题目'}`);
+  const raw=a?.a??a?.answer??a?.text??a?.userAnswer;
+  const p=make('p','',typeof raw==='string'?raw:raw==null?'未保存回答':JSON.stringify(raw));
+  div.append(q,p);
+  if(a?.hintsUsed!=null||a?.hints!=null){const val=a.hintsUsed??(Array.isArray(a.hints)?a.hints.length:a.hints);div.append(make('small','',`提示记录：${val}`))}
+  list.append(div);
+ });
+ $('drawerReport').disabled=selected?.id===undefined;
+}
+function openDetail(){if(!selected){toast('暂无可以查看的真实档案');return}opened=true;paintDetail();$('drawer').classList.add('open')}
+function closeDetail(){opened=false;$('drawer').classList.remove('open')}
+function navigate(action,id){
+ window.dispatchEvent(new CustomEvent('abyss:history-navigate',{detail:{action,id}}));
+ try{if(action==='home'&&window.parent!==window&&typeof window.parent.show==='function')window.parent.show('home')}catch{}
+ try{if(action==='report'&&window.parent!==window&&typeof window.parent.openAbyssReport==='function')window.parent.openAbyssReport(id)}catch{}
+}
+function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
+function move(step){const i=visible.indexOf(selected);if(i<0)return;const next=visible[i+step];if(next)select(next)}
+document.querySelectorAll('.filterbar button').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;render()}));
+$('search').addEventListener('input',e=>{query=e.target.value.trim();render()});
+$('prev').addEventListener('click',()=>move(-1));$('next').addEventListener('click',()=>move(1));
+$('home').addEventListener('click',()=>navigate('home'));
+$('viewSelected').addEventListener('click',openDetail);
+$('closeDrawer').addEventListener('click',closeDetail);
+$('drawerBack').addEventListener('click',closeDetail);
+$('drawerReport').addEventListener('click',()=>{if(selected?.id!==undefined)navigate('report',selected.id)});
+$('statsBtn').addEventListener('click',()=>{
+ if(!records.length){toast('当前暂无历史数据可供统计');return}
+ const java=records.filter(r=>['java','backend'].includes(String(r.role||'').toLowerCase())).length;
+ const web=records.filter(r=>['web','frontend'].includes(String(r.role||'').toLowerCase())).length;
+ const count=records.reduce((n,r)=>n+answers(r).length,0);
+ toast(`共 ${records.length} 场 · Java ${java} 场 · Web ${web} 场 · ${count} 道题`);
+});
+$('allTab').addEventListener('click',()=>{filter='all';query='';$('search').value='';closeDetail();render()});
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(opened)closeDetail();else navigate('home');return}
+ if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
+ if(e.key==='ArrowDown'){e.preventDefault();move(1)}
+ if(e.key==='ArrowUp'){e.preventDefault();move(-1)}
+ if(e.key==='Enter'&&!opened&&selected&&e.target===document.body)openDetail();
+});
+window.renderAbyssHistory=normalize;
+window.addEventListener('message',e=>{
+ if(e.origin===location.origin&&e.data?.type==='ABYSS_HISTORY_DATA')normalize(e.data.payload)
+});
+window.addEventListener('storage',e=>{if(e.key===STORE)normalize(read())});
+normalize(read());
+})();
+</script><script src="./page-actions.js"></script></body></html>

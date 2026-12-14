@@ -14,22 +14,20 @@ export type ViewId =
   | 'lab'
   | 'codex'
   | 'arena'
+  | 'rewards'
   | 'trophy';
 
-const PRIMARY_ITEMS = [
+const MENU_ITEMS = [
   { target: 'roles', code: '01', label: '开始面试 / NEW GAME' },
   { target: 'report', code: '02', label: '面试战报 / REPORT' },
   { target: 'history', code: '03', label: '历史档案 / ARCHIVE' },
   { target: 'growth', code: '04', label: '成长档案 / STATUS' },
   { target: 'tasks', code: '05', label: '修炼任务 / TRAINING' },
   { target: 'lab', code: '06', label: '进化实验室 / LAB' },
-] as const;
-
-const MENU_ITEMS = [
-  ...PRIMARY_ITEMS,
-  { target: 'codex', code: '07', label: '错题图鉴' },
-  { target: 'arena', code: '08', label: '竞技场' },
-  { target: 'trophy', code: '09', label: '成就殿堂' },
+  { target: 'codex', code: '07', label: '错题图鉴 / CODEX' },
+  { target: 'arena', code: '08', label: '竞技大厅 / ARENA' },
+  { target: 'rewards', code: '09', label: '奖励中心 / REWARDS' },
+  { target: 'trophy', code: '10', label: '成就殿堂 / TROPHY' },
 ] as const;
 
 export function HomePanel({
@@ -103,7 +101,7 @@ export function HomePanel({
           <button
             key={item.target}
             type="button"
-            className={`${idx < PRIMARY_ITEMS.length ? 'menu-item' : 'menu-extra'}${selected === idx ? ' selected' : ''}`}
+            className={`menu-item${selected === idx ? ' selected' : ''}`}
             onMouseEnter={() => {
               if (selected !== idx) sfx.tick();
               setSelected(idx);
