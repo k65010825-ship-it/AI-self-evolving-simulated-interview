@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ocean" x2="0.65" y2="1">
+      <stop stop-color="#115898"/>
+      <stop offset=".56" stop-color="#071b44"/>
+      <stop offset="1" stop-color="#040e26"/>
+    </linearGradient>
+    <linearGradient id="ice" x2="0.35" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".58" stop-color="#9efffa"/>
+      <stop offset="1" stop-color="#23a3ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="187" fill="url(#ocean)" stroke="#268ac4" stroke-width="6"/>
+  <path fill="url(#ice)" d="M203 769 509 255H654L783 769H637L558 412 352 769Z"/>
+  <path fill="#54f7ec" d="M408 682 475 569 837 519Z"/>
+  <path fill="#fff" d="m756 217 14 52 51 14-51 15-14 51-14-51-52-15 52-14Z"/>
+</svg>

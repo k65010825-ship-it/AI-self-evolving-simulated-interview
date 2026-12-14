@@ -198,7 +198,7 @@ export function Drawers({
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 12, borderBottom: '1px solid rgba(105, 255, 240, 0.22)' }}>
           <strong style={{ fontSize: 16, color: '#ffffff' }}>
-            {kind === 'account' ? '账号与内容包' : kind === 'vault' ? '系统模型凭证 (DPAPI)' : '进程运行诊断'}
+            {kind === 'account' ? '账号与内容包' : kind === 'vault' ? '系统模型凭证' : '进程运行诊断'}
           </strong>
           <button type="button" className="util-btn" onClick={onClose}>
             ✕ 关闭
@@ -323,7 +323,7 @@ export function Drawers({
           <>
             <div className="drawer-section">
               <p className="tip" style={{ marginTop: 0 }}>
-                系统加密状态：<strong>{vaultAvailable ? '已启用 (Windows DPAPI / safeStorage)' : '不可用'}</strong>
+                系统加密状态：<strong>{vaultAvailable ? '已启用 (safeStorage)' : '不可用'}</strong>
               </p>
               <p className="sub-meta">API Key 由主进程加密落盘并经私有 stdio 凭证帧按需提供，绝不写入 .env 或 SQLite。</p>
             </div>

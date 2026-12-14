@@ -1,0 +1,56 @@
+name: ABYSS Windows portable
+on:
+  push:
+    branches: [UI]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun test tests/desktop-integration.test.ts
+      - run: bun run desktop:runtime
+      - run: bun run delivery:package
+      - name: Verify bundled runtime and create student ZIP
+        shell: pwsh
+        run: |
+          $root = Resolve-Path .cache/delivery-bundle
+          $exe = Join-Path $root 'student-desktop/electron.exe'
+          $env:INTERVIEW_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'abyss-profile'
+          New-Item -ItemType Directory -Force $env:INTERVIEW_USER_DATA_DIR | Out-Null
+          $env:INTERVIEW_SMOKE_TEST = '1'
+          $env:INTERVIEW_SMOKE_OUT = Join-Path $env:RUNNER_TEMP 'abyss-smoke.json'
+          $proc = Start-Process -FilePath $exe -WorkingDirectory $root -PassThru
+          if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'App timed out' }
+          $result = Get-Content $env:INTERVIEW_SMOKE_OUT -Raw | ConvertFrom-Json
+          $result | Format-List
+          if ($proc.ExitCode -ne 0 -or !$result.ok -or $result.sidecarMode -ne 'bundled' -or $result.rolesCount -ne 2) {
+            throw 'Bundled desktop check failed'
+          }
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'ABYSS-Windows-x64.zip'
+          tar.exe -a -cf $zip -C $root student-desktop start-student-desktop.bat
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP failed' }
+          (Get-FileHash $zip -Algorithm SHA256).Hash | Set-Content "$zip.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ABYSS-release-files
+          path: |
+            ABYSS-Windows-x64.zip
+            ABYSS-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
