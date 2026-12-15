@@ -668,7 +668,7 @@ select:focus-visible {
   position: absolute;
   z-index: 9;
   left: 6.7%;
-  top: 44.5%;
+  top: max(47%, calc(31% + 108px));
   width: min(44%, 540px);
   display: flex;
   flex-direction: column;
@@ -2362,7 +2362,7 @@ select:focus-visible {
 
 .abyss-shell .screen-title {
   top: 8.8%;
-  font-size: min(6.4vw, 9.2vh, 94px);
+  font-size: min(6.4vw, 8.6vh, 94px);
 }
 
 .abyss-shell .main-desc {
